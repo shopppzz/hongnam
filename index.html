@@ -14,6 +14,7 @@
     input, textarea, select { background: #0b101b; color: #f8fafc; }
     input::placeholder, textarea::placeholder { color: #8c9bb5; }
     button { background: #2563eb; color: #fff; font-weight: 700; border: none; cursor: pointer; }
+    button:hover { opacity: 0.93; }
     button.green { background: #16a34a; }
     button.pink { background: #e11d48; }
     button.amber { background: #d97706; }
@@ -43,7 +44,7 @@
     <div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
         <span id="hongnamUserLabel" style="font-weight:800; font-size:15px;">Khách</span>
-        <span id="hongnamSyncBadge" class="pill admin" onclick="hongnamSync(true)" style="cursor:pointer;">Đồng bộ</span>
+        <span id="hongnamSyncBadge" class="pill admin" onclick="hongnamSync(true)" style="cursor:pointer;" title="Bấm để đồng bộ">Đồng bộ</span>
       </div>
       <div style="font-size:13px; color:#94a3b8; margin-top:4px;">HongNam • Số dư: <b id="hongnamBalanceLabel" style="color:#4ade80;">0đ</b></div>
     </div>
@@ -67,14 +68,15 @@
     <div id="hongnamPassMsg" class="msg"></div>
   </div>
 
-  <div id="hongnamAuthBox" class="card" style="display:none;">
+  <div id="hongnamAuthBox" class="card" style="display:block;">
     <h2>Đăng Nhập / Đăng Ký — HongNam</h2>
-    <input id="hongnamUName" type="text" placeholder="Tài khoản (adminhongnam / khach1)" />
-    <input id="hongnamUPass" type="password" placeholder="Mật khẩu (123)" />
+    <input id="hongnamUName" type="text" placeholder="Tài khoản (VD: adminhongnam hoặc khach1)" />
+    <input id="hongnamUPass" type="password" placeholder="Mật khẩu (mặc định: 123)" />
     <div class="row-2">
       <button onclick="hongnamAuth('login')">Đăng nhập</button>
       <button class="green" onclick="hongnamAuth('reg')">Đăng ký</button>
     </div>
+    <div style="font-size:12px; color:#94a3b8;">Admin sẵn: <b>adminhongnam</b> / <b>hongnamadmin</b> (MK: <b>123</b>) • Khách: <b>khach1</b> (MK: <b>123</b>)</div>
     <div id="hongnamAuthMsg" class="msg"></div>
   </div>
 
@@ -167,12 +169,12 @@
 
 <script>
   const HN_RTDB_URL = "https://adghat-fc9be-default-rtdb.firebaseio.com";
-  const HN_ROOM = "hongnam_shop_fast_v1";
-  const HN_CACHE_KEY = "hongnam_fast_cache_v1";
-  const HN_USER_KEY = "hongnam_fast_user_v1";
+  const HN_ROOM = "hongnam_shop_v2";
+  const HN_CACHE_KEY = "hongnam_v2_cache";
+  const HN_USER_KEY = "hongnam_v2_user";
   const HN_ADMINS = ["adminhongnam", "hongnamadmin"];
 
-  let hnLastPkg = "", hnLastCtv = "", hnBusy = false, hnLastHash = "";
+  let hnLastPkg = "", hnLastCtv = "", hnBusy = false;
   let hnUserName = localStorage.getItem(HN_USER_KEY) || null;
 
   const hnDefault = {
@@ -192,7 +194,9 @@
     const b = structuredClone(hnDefault);
     if (!d || typeof d !== "object") return b;
     const users = Object.assign({}, b.users, d.users || {});
-    HN_ADMINS.forEach(a => { users[a] = Object.assign({ username: a, password: "123", balance: 100000, isCtv: true }, users[a] || {}, { isAdmin: true }); });
+    HN_ADMINS.forEach(a => {
+      users[a] = Object.assign({ username: a, password: "123", balance: 100000, isCtv: true }, users[a] || {}, { isAdmin: true });
+    });
     return {
       updatedAt: Number(d.updatedAt || 0),
       ctvPrice: Number(d.ctvPrice) > 0 ? Number(d.ctvPrice) : 5000,
@@ -212,68 +216,99 @@
   const hnMsg = (id, ok, txt) => { const el = document.getElementById(id); el.className = "msg " + (ok ? "ok" : "err"); el.textContent = txt; };
   const hnBadge = (cls, txt) => { const el = document.getElementById("hongnamSyncBadge"); el.className = "pill " + cls; el.textContent = txt; };
 
+  function hnSaveLocal() {
+    hnState = hnNorm(hnState);
+    localStorage.setItem(HN_CACHE_KEY, JSON.stringify(hnState));
+  }
+
   async function hnSave() {
     hnState.updatedAt = Date.now();
-    hnState = hnNorm(hnState);
-    const raw = JSON.stringify(hnState);
-    localStorage.setItem(HN_CACHE_KEY, raw);
-    hnLastHash = raw;
+    hnSaveLocal();
+    if (hnBusy) return;
     hnBusy = true;
     hnBadge("admin", "Đang lưu...");
     try {
       const res = await fetch(`${HN_RTDB_URL.replace(/\/+$/, "")}/${HN_ROOM}.json`, {
-        method: "PUT", headers: { "Content-Type": "application/json" }, body: raw
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(hnState)
       });
       if (!res.ok) throw 0;
       hnBadge("ctv", "Đã lưu");
-    } catch { hnBadge("warn", "Lưu cục bộ"); }
+    } catch { hnBadge("warn", "Lưu máy"); }
     finally { hnBusy = false; }
   }
 
-  async function hnSync(force) {
-    if (hnBusy || (!force && document.visibilityState === "hidden")) return;
+  async function hnSync(showToast) {
+    if (hnBusy) return;
     hnBusy = true;
+    hnBadge("admin", "Đang tải...");
     try {
       const res = await fetch(`${HN_RTDB_URL.replace(/\/+$/, "")}/${HN_ROOM}.json?t=${Date.now()}`, { cache: "no-store" });
       if (!res.ok) throw 0;
       const remote = await res.json();
       if (remote && typeof remote === "object") {
         const rNorm = hnNorm(remote);
-        const rRaw = JSON.stringify(rNorm);
-        if (Number(rNorm.updatedAt || 0) >= Number(hnState.updatedAt || 0) && rRaw !== hnLastHash) {
-          hnState = rNorm;
-          hnLastHash = rRaw;
-          localStorage.setItem(HN_CACHE_KEY, rRaw);
-          hnRender();
-        } else if (Number(rNorm.updatedAt || 0) < Number(hnState.updatedAt || 0)) {
-          await hnSave();
-        }
-      } else { await hnSave(); }
+        rNorm.users = Object.assign({}, hnState.users, rNorm.users);
+        HN_ADMINS.forEach(a => {
+          rNorm.users[a] = Object.assign({ username: a, password: "123", balance: 100000, isCtv: true }, rNorm.users[a] || {}, { isAdmin: true });
+        });
+        hnState = rNorm;
+        hnSaveLocal();
+      } else {
+        await fetch(`${HN_RTDB_URL.replace(/\/+$/, "")}/${HN_ROOM}.json`, {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(hnState)
+        });
+      }
       hnBadge("ctv", "Đã đồng bộ");
-    } catch { hnBadge("warn", "Offline"); }
-    finally { hnBusy = false; }
+      hnRender();
+      if (showToast) hnMsg("hongnamAuthMsg", true, "Đã đồng bộ dữ liệu HongNam.");
+    } catch {
+      hnBadge("warn", "Dùng dữ liệu máy");
+      hnRender();
+    } finally {
+      hnBusy = false;
+    }
   }
 
   async function hnAuth(mode) {
     const name = document.getElementById("hongnamUName").value.trim().toLowerCase();
     const pass = document.getElementById("hongnamUPass").value;
-    if (!name || pass.length < 3) return hnMsg("hongnamAuthMsg", false, "Nhập tài khoản & MK (>= 3 ký tự).");
+    if (!name || !pass) return hnMsg("hongnamAuthMsg", false, "Vui lòng nhập tên tài khoản và mật khẩu.");
+
     if (mode === "reg") {
-      if (hnState.users[name]) return hnMsg("hongnamAuthMsg", false, "Tài khoản đã tồn tại.");
+      if (pass.length < 3) return hnMsg("hongnamAuthMsg", false, "Mật khẩu phải từ 3 ký tự.");
+      if (hnState.users[name]) return hnMsg("hongnamAuthMsg", false, "Tài khoản đã tồn tại, hãy bấm Đăng nhập.");
       const isAdm = HN_ADMINS.includes(name);
       hnState.users[name] = { username: name, password: pass, balance: 0, isAdmin: isAdm, isCtv: isAdm };
-      hnUserName = name; localStorage.setItem(HN_USER_KEY, name);
+      hnUserName = name;
+      localStorage.setItem(HN_USER_KEY, name);
+      document.getElementById("hongnamAuthBox").style.display = "none";
+      hnRender();
       await hnSave();
-    } else {
-      const u = hnState.users[name];
-      if (!u || u.password !== pass) return hnMsg("hongnamAuthMsg", false, "Sai thông tin đăng nhập.");
-      hnUserName = name; localStorage.setItem(HN_USER_KEY, name);
+      return;
     }
+
+    let u = hnState.users[name];
+    if (!u && HN_ADMINS.includes(name) && pass === "123") {
+      hnState.users[name] = { username: name, password: "123", balance: 100000, isAdmin: true, isCtv: true };
+      u = hnState.users[name];
+    }
+    if (!u || String(u.password) !== String(pass)) {
+      return hnMsg("hongnamAuthMsg", false, "Sai tên tài khoản hoặc mật khẩu.");
+    }
+    hnUserName = name;
+    localStorage.setItem(HN_USER_KEY, name);
     document.getElementById("hongnamAuthBox").style.display = "none";
+    hnSaveLocal();
     hnRender();
+    hnMsg("hongnamAuthMsg", true, "Đăng nhập thành công!");
   }
 
-  function hongnamLogout() { hnUserName = null; localStorage.removeItem(HN_USER_KEY); hnRender(); }
+  function hongnamLogout() {
+    hnUserName = null;
+    localStorage.removeItem(HN_USER_KEY);
+    document.getElementById("hongnamAuthBox").style.display = "block";
+    hnRender();
+  }
 
   async function hongnamChangePass() {
     const u = hnMe(); if (!u) return;
@@ -283,7 +318,9 @@
     if (newP.length < 3) return hnMsg("hongnamPassMsg", false, "MK mới >= 3 ký tự.");
     u.password = newP;
     document.getElementById("hongnamOldPass").value = ""; document.getElementById("hongnamNewPass").value = "";
-    await hnSave(); hnMsg("hongnamPassMsg", true, "Đã đổi MK.");
+    hnRender();
+    await hnSave();
+    hnMsg("hongnamPassMsg", true, "Đã đổi MK.");
   }
 
   const hnItem = id => hnState.orderItems.find(x => x.id === id) || null;
@@ -313,7 +350,7 @@
       if (u.balance < cost) return hnMsg("hongnamCtvMsg", false, "Không đủ số dư.");
       u.balance -= cost;
       hnState.purchases.unshift({ id: "HN" + Date.now(), buyer: u.username, itemName: `CTV HongNam x${q}`, total: cost, keys: hnState.ctvKeys.splice(0, q), time: new Date().toLocaleString("vi-VN") });
-      await hnSave(); hnRender(); hnMsg("hongnamCtvMsg", true, `Đã mua ${q} key CTV.`);
+      hnRender(); await hnSave(); hnMsg("hongnamCtvMsg", true, `Đã mua ${q} key CTV.`);
     } else {
       const it = hnItem(document.getElementById("hongnamOrderSelect").value);
       if (!it) return hnMsg("hongnamShopMsg", false, "Chưa có đơn hàng.");
@@ -323,7 +360,7 @@
       if (u.balance < cost) return hnMsg("hongnamShopMsg", false, "Không đủ số dư.");
       u.balance -= cost;
       hnState.purchases.unshift({ id: "HN" + Date.now(), buyer: u.username, itemName: `${it.name} x${q}`, total: cost, keys: it.keys.splice(0, q), time: new Date().toLocaleString("vi-VN") });
-      await hnSave(); hnRender(); hnMsg("hongnamShopMsg", true, `Đã mua ${q} key.`);
+      hnRender(); await hnSave(); hnMsg("hongnamShopMsg", true, `Đã mua ${q} key.`);
     }
   }
 
@@ -333,7 +370,7 @@
     const amt = Number(document.getElementById("hnBalanceAmt").value || 0);
     if (!hnState.users[t] || (add && !amt)) return hnMsg("hnUserMsg", false, "Kiểm tra lại tài khoản/số tiền.");
     hnState.users[t].balance = add ? Number(hnState.users[t].balance || 0) + amt : 0;
-    await hnSave(); hnRender(); hnMsg("hnUserMsg", true, add ? `Đã +${amt.toLocaleString("vi-VN")}đ cho ${t}` : `Đã xóa số dư ${t}`);
+    hnRender(); await hnSave(); hnMsg("hnUserMsg", true, add ? `Đã +${amt.toLocaleString("vi-VN")}đ cho ${t}` : `Đã xóa số dư ${t}`);
   }
 
   async function hnCtvRole(on) {
@@ -341,7 +378,7 @@
     const t = document.getElementById("hnTargetUser").value.trim().toLowerCase();
     if (!hnState.users[t]) return hnMsg("hnUserMsg", false, "Không tìm thấy tài khoản.");
     hnState.users[t].isCtv = on;
-    await hnSave(); hnRender(); hnMsg("hnUserMsg", true, on ? `Đã bật CTV cho ${t}` : `Đã tắt CTV cho ${t}`);
+    hnRender(); await hnSave(); hnMsg("hnUserMsg", true, on ? `Đã bật CTV cho ${t}` : `Đã tắt CTV cho ${t}`);
   }
 
   async function hnCreateOrder() {
@@ -352,13 +389,14 @@
     const id = "hn_" + Date.now();
     hnState.orderItems.push({ id, name, price, keys: [] });
     document.getElementById("hnNewName").value = ""; document.getElementById("hnNewPrice").value = "";
-    await hnSave(); hnRender(); document.getElementById("hnStockSelect").value = id; hnRenderStock();
+    hnRender(); document.getElementById("hnStockSelect").value = id; hnRenderStock();
+    await hnSave();
   }
 
   async function hnDelOrder(id) {
     if (!hnIsAdmin()) return;
     hnState.orderItems = hnState.orderItems.filter(x => x.id !== id);
-    await hnSave(); hnRender();
+    hnRender(); await hnSave();
   }
 
   async function hnImportKeys() {
@@ -368,8 +406,8 @@
     if (!lines.length) return;
     it.keys = (it.keys || []).concat(lines);
     document.getElementById("hnImportArea").value = "";
-    await hnSave(); hnRender(); document.getElementById("hnStockSelect").value = it.id; hnRenderStock();
-    hnMsg("hnStockMsg", true, `Đã nhập ${lines.length} key.`);
+    hnRender(); document.getElementById("hnStockSelect").value = it.id; hnRenderStock();
+    await hnSave(); hnMsg("hnStockMsg", true, `Đã nhập ${lines.length} key.`);
   }
 
   async function hnTakeKeys() {
@@ -379,13 +417,14 @@
     if ((it.keys || []).length < q) return hnMsg("hnStockMsg", false, "Không đủ key.");
     hnLastPkg = it.keys.splice(0, q).join("\n");
     const box = document.getElementById("hnTakenBox"); box.style.display = "block"; box.textContent = hnLastPkg;
-    await hnSave(); hnRender(); document.getElementById("hnStockSelect").value = it.id; hnRenderStock();
+    hnRender(); document.getElementById("hnStockSelect").value = it.id; hnRenderStock();
+    await hnSave();
   }
 
   async function hnSaveCtvPrice() {
     if (!hnIsAdmin()) return;
     const p = Number(document.getElementById("hnCtvPriceInp").value || 0);
-    if (p > 0) { hnState.ctvPrice = p; await hnSave(); hnRender(); hnMsg("hnCtvMsg", true, "Đã lưu giá CTV."); }
+    if (p > 0) { hnState.ctvPrice = p; hnRender(); await hnSave(); hnMsg("hnCtvMsg", true, "Đã lưu giá CTV."); }
   }
 
   async function hnImportCtv() {
@@ -394,7 +433,7 @@
     if (!lines.length) return;
     hnState.ctvKeys = (hnState.ctvKeys || []).concat(lines);
     document.getElementById("hnImportCtvArea").value = "";
-    await hnSave(); hnRender(); hnMsg("hnCtvMsg", true, `Đã nhập ${lines.length} key CTV.`);
+    hnRender(); await hnSave(); hnMsg("hnCtvMsg", true, `Đã nhập ${lines.length} key CTV.`);
   }
 
   async function hnTakeCtv() {
@@ -403,7 +442,7 @@
     if ((hnState.ctvKeys || []).length < q) return hnMsg("hnCtvMsg", false, "Không đủ key CTV.");
     hnLastCtv = hnState.ctvKeys.splice(0, q).join("\n");
     const box = document.getElementById("hnTakenCtvBox"); box.style.display = "block"; box.textContent = hnLastCtv;
-    await hnSave(); hnRender();
+    hnRender(); await hnSave();
   }
 
   async function hnCopy(type) {
@@ -418,7 +457,8 @@
       : it.keys.map((k, i) => `<div class="key-row"><span class="key-code">${k}</span><button class="red small" onclick="hnDelKey('${it.id}',${i})">Xóa</button></div>`).join("");
   }
 
-  async function hnDelKey(id, i) { const it = hnItem(id); if (it) { it.keys.splice(i, 1); await hnSave(); hnRender(); document.getElementById("hnStockSelect").value = id; hnRenderStock(); } }
+  async function hnDelKey(id, i) { const it = hnItem(id); if (it) { it.keys.splice(i, 1); hnRender(); document.getElementById("hnStockSelect").value = id; hnRenderStock(); await hnSave(); } }
+  async function hnDelCtv(i) { hnState.ctvKeys.splice(i, 1); hnRender(); await hnSave(); }
 
   function hnRender() {
     const u = hnMe(), adm = hnIsAdmin(), ctv = hnCanCtv();
@@ -466,11 +506,8 @@
     }
   }
 
-  async function hnDelCtv(i) { hnState.ctvKeys.splice(i, 1); await hnSave(); hnRender(); }
-
   hnRender();
-  hnSync(true);
-  setInterval(() => hnSync(false), 8000);
+  hnSync(false);
 </script>
 </body>
 </html>
