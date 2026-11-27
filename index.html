@@ -78,6 +78,7 @@
     <div style="font-size:12px; color:#94a3b8;">Admin sẵn: <b>adminhongnam</b> / <b>hongnamadmin</b> (MK: <b>123</b>) • Khách: <b>khach1</b> (MK: <b>123</b>)</div>
     <div id="hongnamAuthMsg" class="msg"></div>
   </div>
+
   <div class="card">
     <div class="head-row">
       <h2>Mua Key — HongNam</h2>
@@ -106,6 +107,7 @@
     <h2>Key Đã Mua</h2>
     <div id="hongnamMyOrders" style="font-size:13px; color:#94a3b8;">Đăng nhập để xem key đã mua.</div>
   </div>
+
   <div id="hongnamAdminPanel" class="card" style="display:none; border-color:#fbbf24;">
     <h2 style="color:#fbbf24;">Admin HongNam</h2>
 
@@ -163,6 +165,7 @@
     </div>
   </div>
 </div>
+
 <script>
 (function () {
   const HN_RTDB_URL = "https://adghat-fc9be-default-rtdb.firebaseio.com";
@@ -310,6 +313,7 @@
     document.getElementById("hongnamOldPass").value = ""; document.getElementById("hongnamNewPass").value = "";
     hnRender(); hnPushCloudSilent(); hnMsg("hongnamPassMsg", true, "Đã đổi MK.");
   }
+
   function hnItem(id) { return hnState.orderItems.find(function (x) { return x.id === id; }) || null; }
 
   function hnCalcShop() {
