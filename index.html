@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-  <title>MINH ANH KEY - Hệ Thống Key Tự Động</title>
+  <title>HỒNG NAM KEY - Hệ Thống Key Tự Động</title>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
     body { margin: 0; background: #090b10; color: #f8fafc; padding: 12px; }
@@ -88,11 +88,11 @@
 <body>
 <div class="wrap">
   <div id="lagNoticeBox" class="lag-notice" style="display:none;">
-    <div style="font-weight:700; color:#fbbf24; font-size:14px;">⚠️ Thông báo hệ thống MINH ANH KEY</div>
-    <div style="font-size:13px; margin-top:3px;">Kho key riêng biệt, vui lòng kiểm tra tồn kho trước khi đặt mua.</div>
+    <div style="font-weight:700; color:#fbbf24; font-size:14px;">⚠️ Thông báo hệ thống HỒNG NAM KEY</div>
+    <div style="font-size:13px; margin-top:3px;">Kho key độc lập, khi nào thấy báo còn hàng mới tiến hành mua.</div>
     <div>
       <a class="lag-free-link" href="https://zalo.me" target="_blank" rel="noopener noreferrer">
-        🎁 Kênh hỗ trợ & thông báo Minh Anh: bấm vào đây
+        🎁 Kênh hỗ trợ & thông báo Hồng Nam: bấm vào đây
       </a>
     </div>
     <div class="lag-actions">
@@ -117,7 +117,7 @@
     <div class="modal-card">
       <div style="color:#f87171; font-size:17px; font-weight:800;">🚫 Thông báo nạp số dư</div>
       <div style="color:#fecaca; font-size:13.5px; line-height:1.5; margin:10px 0;">
-        Vui lòng liên hệ tài khoản <b style="color:#38bdf8;">minhanh</b> (Admin MINH ANH KEY) để nạp số dư vào hệ thống này.
+        Vui lòng liên hệ tài khoản <b style="color:#38bdf8;">hongnam</b> (Admin HỒNG NAM KEY) để nạp số dư vào hệ thống này.
       </div>
       <button class="dark" style="margin:0;" onclick="closeNapModal()">Đóng</button>
     </div>
@@ -139,8 +139,8 @@
   <div id="globalErrBox" class="err"></div>
 
   <div id="authBox" class="card">
-    <h2>⚡ MINH ANH KEY - Đăng nhập / Đăng ký</h2>
-    <input id="emailInput" type="text" placeholder="Nhập tên tài khoản (VD: minhanh hoặc khach01)..." />
+    <h2>⚡ HỒNG NAM KEY - Đăng nhập / Đăng ký</h2>
+    <input id="emailInput" type="text" placeholder="Nhập tên tài khoản (VD: hongnam hoặc khach1)..." />
     <input id="passInput" type="password" placeholder="Nhập mật khẩu (ít nhất 6 ký tự)..." />
     <div style="display:flex; gap:8px;">
       <button onclick="loginUser()">Đăng nhập</button>
@@ -152,7 +152,7 @@
   <div id="shopArea">
     <div class="card">
       <div class="profile-top">
-        <div id="avatarCircle" class="avatar-circle">M</div>
+        <div id="avatarCircle" class="avatar-circle">H</div>
         <div>
           <div class="profile-name">
             <span id="profileDisplayName">Khách</span>
@@ -199,7 +199,7 @@
 
     <div id="tabPanel_buy">
       <div class="card">
-        <h2>⚡ Mua Mã Key Tự Động - Minh Anh</h2>
+        <h2>⚡ Mua Mã Key Tự Động - Hồng Nam</h2>
         <div style="font-size:13px; color:#cbd5e1; margin-bottom:8px;">1. Chọn Gói Key:</div>
         <div id="pkgGridContainer" class="pkg-grid">Đang tải gói hàng...</div>
 
@@ -262,20 +262,20 @@
 
     <div id="tabPanel_top" style="display:none;">
       <div class="card">
-        <h2>🏆 Bảng Xếp Hạng Đua Top MINH ANH KEY</h2>
+        <h2>🏆 Bảng Xếp Hạng Đua Top HỒNG NAM KEY</h2>
         <div id="leaderboardList">Đang tải bảng xếp hạng...</div>
       </div>
     </div>
 
     <div id="tabPanel_admin" style="display:none;">
       <div class="card">
-        <h2>Quản lý Admin MINH ANH KEY (Tài khoản gốc: minhanh)</h2>
+        <h2>Quản lý Admin HỒNG NAM KEY (Tài khoản gốc: hongnam)</h2>
         <p style="font-size:12.5px; color:#94a3b8; margin-top:0;">Key chưa bán tự động xóa sau 30 ngày kể từ lúc nhập kho.</p>
 
         <div id="adminRoleSection" class="item" style="border-color:#a855f7;">
           <h3 style="color:#c084fc;">Phân quyền Admin</h3>
           <div style="font-size:12px; color:#94a3b8; margin-bottom:4px;">Nhập tên tài khoản, Email hoặc UID để cấp hoặc xóa quyền Admin:</div>
-          <input id="adminRoleTargetInput" type="text" placeholder="VD: tenban hoặc ban@minhanh.key" />
+          <input id="adminRoleTargetInput" type="text" placeholder="VD: tenban hoặc ban@hongnam.key" />
           <div style="display:flex; gap:8px;">
             <button class="purple" style="margin:0;" onclick="adminSetAdminRole(true)">+ Cấp quyền Admin</button>
             <button class="red" style="margin:0;" onclick="adminSetAdminRole(false)">Xóa quyền Admin</button>
@@ -288,7 +288,7 @@
         <div class="item" style="border-color:#f59e0b;">
           <h3 style="color:#fbbf24;">Quản lý Cộng Tác Viên (CTV)</h3>
           <div style="font-size:12px; color:#94a3b8; margin-bottom:4px;">Nhập tên tài khoản, Email hoặc UID để thêm hoặc gỡ CTV:</div>
-          <input id="ctvTargetInput" type="text" placeholder="VD: tenctv hoặc ctv@minhanh.key" />
+          <input id="ctvTargetInput" type="text" placeholder="VD: tenctv hoặc ctv@hongnam.key" />
           <div style="display:flex; gap:8px;">
             <button class="amber" style="margin:0;" onclick="adminSetCtvRole(true)">+ Thêm làm CTV</button>
             <button class="dark" style="margin:0;" onclick="adminSetCtvRole(false)">Gỡ quyền CTV</button>
@@ -301,7 +301,7 @@
         <div class="item" style="border-color:#38bdf8;">
           <h3 style="color:#38bdf8;">Quản lý số dư & người dùng</h3>
           <div style="font-size:12px; color:#94a3b8; margin-bottom:4px;">Nhập tên tài khoản, Email hoặc UID người cần xử lý:</div>
-          <input id="targetUserInput" type="text" placeholder="VD: tenkhach hoặc khach@minhanh.key" />
+          <input id="targetUserInput" type="text" placeholder="VD: tenkhach hoặc khach@hongnam.key" />
           <div style="font-size:12px; color:#94a3b8; margin-bottom:4px;">Nhập số tiền cộng (VNĐ):</div>
           <input id="addAmountInput" type="number" step="1" placeholder="VD: 50000" />
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -323,7 +323,7 @@
           <select id="keyProdSelect" onchange="loadAdminKeys()"></select>
           <button class="red" style="width:auto; white-space:nowrap;" onclick="deleteCurrentSelectedProduct()">Xóa gói</button>
         </div>
-        <textarea id="keysTextarea" rows="4" placeholder="MAK-KEY-111&#10;MAK-KEY-222"></textarea>
+        <textarea id="keysTextarea" rows="4" placeholder="HN-KEY-111&#10;HN-KEY-222"></textarea>
         <button onclick="importKeys()">Nhập Key vào kho gói</button>
         <div id="adminImportFeedback" class="err"></div>
 
@@ -339,7 +339,7 @@
 
         <div class="item" style="margin-top:16px; border-color:#22c55e;">
           <h3 style="color:#4ade80;">4. Kho Mua tùy chọn (400đ/key) — Còn: <span id="adminBulkStockText">0 key</span></h3>
-          <textarea id="bulkKeysTextarea" rows="4" placeholder="MAK-SI-001&#10;MAK-SI-002"></textarea>
+          <textarea id="bulkKeysTextarea" rows="4" placeholder="HN-SI-001&#10;HN-SI-002"></textarea>
           <button class="green" onclick="importBulkKeys()">Nhập Key vào kho Tùy chọn</button>
           <input id="bulkSearchInput" type="text" placeholder="Tìm key trong kho Tùy chọn..." oninput="filterAdminKeys('bulk')" />
           <div class="toolbar">
@@ -353,7 +353,7 @@
 
         <div class="item" style="margin-top:16px; border-color:#f59e0b;">
           <h3 style="color:#fbbf24;">5. Kho Key CTV (330đ/key — chỉ CTV mua được) — Còn: <span id="adminCtvStockText">0 key</span></h3>
-          <textarea id="ctvKeysTextarea" rows="4" placeholder="MAK-CTV-001&#10;MAK-CTV-002"></textarea>
+          <textarea id="ctvKeysTextarea" rows="4" placeholder="HN-CTV-001&#10;HN-CTV-002"></textarea>
           <button class="amber" onclick="importCtvKeys()">Nhập Key vào kho CTV</button>
           <input id="ctvSearchInput" type="text" placeholder="Tìm key trong kho CTV..." oninput="filterAdminKeys('ctv')" />
           <div class="toolbar">
@@ -370,7 +370,7 @@
 </div>
 
 <script>
-  const LAG_SNOOZE_KEY = "minhanh_lag_notice_until_2h";
+  const LAG_SNOOZE_KEY = "hongnam_lag_notice_until_2h";
   const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
   let latestModalKeyText = "";
 
@@ -469,24 +469,24 @@
     measurementId: "G-LXG0VTEC5X"
   };
 
-  // Tài khoản admin gốc duy nhất cho web mới là minhanh (nhập "minhanh" hoặc "minhanh@minhanh.key")
-  const ROOT_ADMIN_USERNAME = "minhanh";
-  const INTERNAL_DOMAIN = "minhanh.key";
+  // Tài khoản admin gốc duy nhất của HỒNG NAM KEY là hongnam (nhập "hongnam" hoặc "hongnam@hongnam.key")
+  const ROOT_ADMIN_USERNAME = "hongnam";
+  const INTERNAL_DOMAIN = "hongnam.key";
   const ROOT_ADMIN_EMAIL = ROOT_ADMIN_USERNAME + "@" + INTERNAL_DOMAIN;
-  const BULK_PRODUCT_ID = "mak_bulk_400";
+  const BULK_PRODUCT_ID = "hn_bulk_400";
   const BULK_MIN_QTY = 20;
   const BULK_UNIT_PRICE = 400;
-  const CTV_PRODUCT_ID = "mak_ctv_330";
+  const CTV_PRODUCT_ID = "hn_ctv_330";
   const CTV_UNIT_PRICE = 330;
   const KEY_TTL_DAYS = 30;
   const KEY_TTL_MS = KEY_TTL_DAYS * 24 * 60 * 60 * 1000;
 
-  // Collection tách riêng để dữ liệu không liên quan web cũ
-  const COL_USERS = "mak_users";
-  const COL_PRODUCTS = "mak_products";
-  const COL_KEYS = "mak_keys";
-  const COL_ORDERS = "mak_orders";
-  const COL_BALANCE_LOGS = "mak_balance_logs";
+  // Collection tách riêng cho web Hồng Nam
+  const COL_USERS = "hn_users";
+  const COL_PRODUCTS = "hn_products";
+  const COL_KEYS = "hn_keys";
+  const COL_ORDERS = "hn_orders";
+  const COL_BALANCE_LOGS = "hn_balance_logs";
 
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
@@ -539,7 +539,7 @@
   window.canOpenAdminTab = function () {
     if (!currentUser) {
       switchTab("buy");
-      return requireLoginAction("globalErrBox", "Vui lòng đăng nhập tài khoản Admin (minhanh) để mở tab quản lý.");
+      return requireLoginAction("globalErrBox", "Vui lòng đăng nhập tài khoản Admin (hongnam) để mở tab quản lý.");
     }
     if (!isAdmin()) { switchTab("buy"); return false; }
     return true;
