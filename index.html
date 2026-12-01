@@ -47,7 +47,6 @@
     .tabs-bar::-webkit-scrollbar { display: none; }
     .tab-btn { background: none; border: none; color: #94a3b8; font-size: 13.5px; font-weight: 700; padding: 6px 2px; margin: 0; width: auto; white-space: nowrap; border-radius: 0; border-bottom: 2px solid transparent; }
     .tab-btn.active { color: #38bdf8; border-bottom-color: #38bdf8; }
-
     .pkg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
     @media (max-width: 380px) { .pkg-grid { grid-template-columns: repeat(2, 1fr); } }
     .pkg-tile { background: #191e2c; border: 1.5px solid #2a3146; border-radius: 12px; padding: 10px 6px; text-align: center; cursor: pointer; transition: 0.15s; }
@@ -263,7 +262,7 @@
     <div id="tabPanel_top" style="display:none;">
       <div class="card">
         <h2>🏆 Bảng Xếp Hạng Đua Top HỒNG NAM KEY</h2>
-        <div id="leaderboardList">Đang tải bảng xếp hạng...</div>
+        <div id="leaderboardList">Bấm vào tab để tải bảng xếp hạng...</div>
       </div>
     </div>
     <div id="tabPanel_admin" style="display:none;">
@@ -457,7 +456,7 @@
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import {
     getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc,
-    collection, getDocs, query, where, limit, serverTimestamp, runTransaction, writeBatch
+    collection, getDocs, query, where, limit, increment, serverTimestamp, runTransaction, writeBatch
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   const firebaseConfig = {
@@ -486,10 +485,12 @@
   const COL_KEYS = "hn_keys";
   const COL_ORDERS = "hn_orders";
   const COL_BALANCE_LOGS = "hn_balance_logs";
+  const META_STOCK_DOC = doc(getFirestore(initializeApp(firebaseConfig)), "hn_meta", "stock");
 
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
   const db = getFirestore(app);
+  const stockMetaRef = doc(db, "hn_meta", "stock");
 
   let currentUser = null;
   let currentDisplayName = "";
@@ -710,20 +711,39 @@
       showErr("Đổi mật khẩu thất bại: " + (err && err.message ? err.message : err), "passFeedback");
     }
   };
-  async function loadPublicCatalog() {
-    const prodSnap = await getDocs(collection(db, COL_PRODUCTS));
-    productsCache = prodSnap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
-    productsCache.sort(function (a, b) { return Number(a.price || 0) - Number(b.price || 0); });
-
-    const keysSnap = await getDocs(query(collection(db, COL_KEYS), where("sold", "==", false)));
-    stockCounts = { pkg: {}, bulk: 0, ctv: 0 };
+  async function syncMetaStockFromKeys() {
+    const keysSnap = await getDocs(query(collection(db, COL_KEYS), where("sold", "==", false), limit(2500)));
+    const nextCounts = { pkg: {}, bulk: 0, ctv: 0 };
     keysSnap.forEach(function (docSnap) {
       const kd = docSnap.data();
       if (isExpiredKey(kd)) return;
-      if (kd.pool === "bulk" || kd.productId === BULK_PRODUCT_ID) stockCounts.bulk += 1;
-      else if (kd.pool === "ctv" || kd.productId === CTV_PRODUCT_ID) stockCounts.ctv += 1;
-      else if (kd.productId) stockCounts.pkg[kd.productId] = (stockCounts.pkg[kd.productId] || 0) + 1;
+      if (kd.pool === "bulk" || kd.productId === BULK_PRODUCT_ID) nextCounts.bulk += 1;
+      else if (kd.pool === "ctv" || kd.productId === CTV_PRODUCT_ID) nextCounts.ctv += 1;
+      else if (kd.productId) nextCounts.pkg[kd.productId] = (nextCounts.pkg[kd.productId] || 0) + 1;
     });
+    await setDoc(stockMetaRef, nextCounts);
+    return nextCounts;
+  }
+
+  async function loadPublicCatalog() {
+    const [prodSnap, metaSnap] = await Promise.all([
+      getDocs(collection(db, COL_PRODUCTS)),
+      getDoc(stockMetaRef)
+    ]);
+
+    productsCache = prodSnap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+    productsCache.sort(function (a, b) { return Number(a.price || 0) - Number(b.price || 0); });
+
+    if (metaSnap.exists()) {
+      const md = metaSnap.data();
+      stockCounts = {
+        pkg: md.pkg || {},
+        bulk: Math.max(0, Number(md.bulk || 0)),
+        ctv: Math.max(0, Number(md.ctv || 0))
+      };
+    } else {
+      stockCounts = await syncMetaStockFromKeys();
+    }
 
     document.getElementById("bulkStockBadge").textContent = "Kho sỉ: " + stockCounts.bulk + " key";
     document.getElementById("ctvStockBadge").textContent = "Kho CTV: " + stockCounts.ctv + " key";
@@ -744,7 +764,7 @@
       selectedProductId = productsCache[0].id;
     }
     grid.innerHTML = productsCache.map(function (p) {
-      const cnt = stockCounts.pkg[p.id] || 0;
+      const cnt = Math.max(0, Number(stockCounts.pkg[p.id] || 0));
       const active = p.id === selectedProductId ? "selected" : "";
       return '<div class="pkg-tile ' + active + '" onclick="selectPkg(\'' + p.id + '\')">' +
         '<div class="pkg-tile-name">' + p.name + '</div>' +
@@ -805,7 +825,14 @@
 
     try {
       const totalPrice = qty * options.unitPrice;
-      const keysSnap = await getDocs(query(collection(db, COL_KEYS), where("sold", "==", false)));
+      const fetchLimit = Math.min(800, qty + 60);
+      const keysQuery = query(
+        collection(db, COL_KEYS),
+        where("sold", "==", false),
+        where("productId", "==", options.targetProductId),
+        limit(fetchLimit)
+      );
+      const keysSnap = await getDocs(keysQuery);
       const availableDocs = [];
       keysSnap.forEach(function (d) {
         const kd = d.data();
@@ -819,7 +846,6 @@
       let pickedCodes = [];
 
       await runTransaction(db, async function (tx) {
-        // 1. ĐỌC TOÀN BỘ DỮ LIỆU TRƯỚC (User + Tất cả Key)
         const userRef = doc(db, COL_USERS, currentUser.uid);
         const userSnap = await tx.get(userRef);
         if (!userSnap.exists()) throw new Error("Không tìm thấy hồ sơ người dùng.");
@@ -828,9 +854,7 @@
         const bal = Number(uData.balance || 0);
         if (bal < totalPrice) throw new Error("Số dư không đủ (cần " + fmtMoney(totalPrice) + ").");
 
-        // Đọc song song tất cả key cần mua trước khi thực hiện bất kỳ lệnh update nào
         const keySnaps = await Promise.all(pickedDocs.map(function (d) { return tx.get(d.ref); }));
-
         const codesTemp = [];
         for (let i = 0; i < keySnaps.length; i++) {
           const kSnap = keySnaps[i];
@@ -840,7 +864,6 @@
           codesTemp.push(String(kSnap.data().code || ""));
         }
 
-        // 2. SAU KHI ĐÃ ĐỌC XONG MỚI BẮT ĐẦU GHI TOÀN BỘ
         for (let i = 0; i < pickedDocs.length; i++) {
           tx.update(pickedDocs[i].ref, {
             sold: true,
@@ -859,7 +882,13 @@
         pickedCodes = codesTemp;
       });
 
+      const stockDeltaPatch = {};
+      if (options.poolType === "bulk") stockDeltaPatch.bulk = increment(-qty);
+      else if (options.poolType === "ctv") stockDeltaPatch.ctv = increment(-qty);
+      else stockDeltaPatch["pkg." + options.targetProductId] = increment(-qty);
+
       await Promise.all([
+        updateDoc(stockMetaRef, stockDeltaPatch).catch(function () { return syncMetaStockFromKeys(); }),
         addDoc(collection(db, COL_ORDERS), {
           buyerUid: currentUser.uid, buyerName: currentDisplayName, productName: options.label + " (x" + qty + ")",
           qty: qty, totalPrice: totalPrice, keys: pickedCodes, createdAt: serverTimestamp()
@@ -885,7 +914,8 @@
     if (!pkg) return showErr("Vui lòng chọn gói key.", "buyPkgFeedback");
     const qty = Math.max(1, parseInt(document.getElementById("selectedPkgQtyInput").value, 10) || 1);
     await executeKeyPurchase({
-      qty: qty, minQty: 1, unitPrice: Number(pkg.price || 0), label: pkg.name, requireCtv: false, feedbackId: "buyPkgFeedback",
+      qty: qty, minQty: 1, unitPrice: Number(pkg.price || 0), label: pkg.name,
+      poolType: "pkg", targetProductId: pkg.id, requireCtv: false, feedbackId: "buyPkgFeedback",
       matchFn: function (kd) { return kd.productId === pkg.id && kd.pool !== "bulk" && kd.pool !== "ctv"; }
     });
   };
@@ -893,7 +923,8 @@
   window.buyBulkKeys = async function () {
     const qty = parseInt(document.getElementById("bulkQtyInput").value, 10) || 0;
     await executeKeyPurchase({
-      qty: qty, minQty: BULK_MIN_QTY, unitPrice: BULK_UNIT_PRICE, label: "Key Tùy Chọn", requireCtv: false, feedbackId: "bulkFeedback",
+      qty: qty, minQty: BULK_MIN_QTY, unitPrice: BULK_UNIT_PRICE, label: "Key Tùy Chọn",
+      poolType: "bulk", targetProductId: BULK_PRODUCT_ID, requireCtv: false, feedbackId: "bulkFeedback",
       matchFn: function (kd) { return kd.pool === "bulk" || kd.productId === BULK_PRODUCT_ID; }
     });
   };
@@ -901,15 +932,15 @@
   window.buyCtvKeys = async function () {
     const qty = parseInt(document.getElementById("ctvQtyInput").value, 10) || 0;
     await executeKeyPurchase({
-      qty: qty, minQty: 1, unitPrice: CTV_UNIT_PRICE, label: "Key CTV", requireCtv: true, feedbackId: "ctvBuyFeedback",
+      qty: qty, minQty: 1, unitPrice: CTV_UNIT_PRICE, label: "Key CTV",
+      poolType: "ctv", targetProductId: CTV_PRODUCT_ID, requireCtv: true, feedbackId: "ctvBuyFeedback",
       matchFn: function (kd) { return kd.pool === "ctv" || kd.productId === CTV_PRODUCT_ID; }
     });
   };
-
   window.loadUserOrders = async function () {
     const box = document.getElementById("ordersList");
     if (!currentUser) { box.innerHTML = "Vui lòng đăng nhập để xem key đã mua."; return; }
-    const snap = await getDocs(query(collection(db, COL_ORDERS), where("buyerUid", "==", currentUser.uid)));
+    const snap = await getDocs(query(collection(db, COL_ORDERS), where("buyerUid", "==", currentUser.uid), limit(50)));
     const rows = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
     rows.sort(function (a, b) { return (b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : 0) - (a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : 0); });
     if (!rows.length) { box.innerHTML = "<div style='color:#94a3b8; font-size:13px;'>Bạn chưa mua key nào.</div>"; return; }
@@ -927,7 +958,7 @@
   window.loadBalanceHistory = async function () {
     const box = document.getElementById("balanceHistoryList");
     if (!currentUser) { box.innerHTML = "Vui lòng đăng nhập để xem lịch sử biến động số dư."; return; }
-    const snap = await getDocs(query(collection(db, COL_BALANCE_LOGS), where("uid", "==", currentUser.uid)));
+    const snap = await getDocs(query(collection(db, COL_BALANCE_LOGS), where("uid", "==", currentUser.uid), limit(50)));
     const rows = snap.docs.map(function (d) { return d.data(); });
     rows.sort(function (a, b) { return (b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : 0) - (a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : 0); });
     if (!rows.length) { box.innerHTML = "<div style='color:#94a3b8; font-size:13px;'>Chưa có biến động số dư.</div>"; return; }
@@ -942,7 +973,8 @@
 
   window.loadLeaderboard = async function () {
     const box = document.getElementById("leaderboardList");
-    const snap = await getDocs(collection(db, COL_USERS));
+    box.innerHTML = "<div style='color:#94a3b8; font-size:13px;'>Đang tải bảng xếp hạng...</div>";
+    const snap = await getDocs(query(collection(db, COL_USERS), where("totalSpent", ">", 0), limit(100)));
     const users = snap.docs.map(function (d) { return d.data(); });
     users.sort(function (a, b) { return Number(b.totalSpent || 0) - Number(a.totalSpent || 0); });
     const top10 = users.slice(0, 10);
@@ -954,27 +986,38 @@
       '</div>';
     }).join("");
   };
+
   async function findUserDocByIdentifier(raw) {
-    const qStr = String(raw || "").trim().toLowerCase();
+    const trimmed = String(raw || "").trim();
+    const qStr = trimmed.toLowerCase();
     if (!qStr) return null;
-    const snap = await getDocs(collection(db, COL_USERS));
-    for (let i = 0; i < snap.docs.length; i++) {
-      const d = snap.docs[i]; const data = d.data();
-      const uid = String(data.uid || d.id || "").toLowerCase();
-      const email = String(data.email || "").toLowerCase();
-      const uname = String(data.username || "").toLowerCase();
-      if (uid === qStr || email === qStr || uname === qStr || email.startsWith(qStr + "@")) return d;
-    }
+
+    const byUid = await getDoc(doc(db, COL_USERS, trimmed));
+    if (byUid.exists()) return byUid;
+
+    const byUname = await getDocs(query(collection(db, COL_USERS), where("username", "==", qStr), limit(1)));
+    if (!byUname.empty) return byUname.docs[0];
+
+    const emailCandidate = qStr.includes("@") ? qStr : (qStr + "@" + INTERNAL_DOMAIN);
+    const byEmail = await getDocs(query(collection(db, COL_USERS), where("email", "==", emailCandidate), limit(1)));
+    if (!byEmail.empty) return byEmail.docs[0];
+
     return null;
   }
 
   async function renderRoleLists() {
-    const snap = await getDocs(collection(db, COL_USERS));
+    const [adminSnap, ctvSnap] = await Promise.all([
+      getDocs(query(collection(db, COL_USERS), where("isAdmin", "==", true), limit(50))),
+      getDocs(query(collection(db, COL_USERS), where("isCtv", "==", true), limit(100)))
+    ]);
     const admins = [ROOT_ADMIN_USERNAME + " (Gốc)"]; const ctvs = [];
-    snap.forEach(function (d) {
+    adminSnap.forEach(function (d) {
       const u = d.data(); const label = u.username || u.email || d.id;
-      if (u.isAdmin && String(u.username || "").toLowerCase() !== ROOT_ADMIN_USERNAME) admins.push(label);
-      if (u.isCtv) ctvs.push(label);
+      if (String(u.username || "").toLowerCase() !== ROOT_ADMIN_USERNAME) admins.push(label);
+    });
+    ctvSnap.forEach(function (d) {
+      const u = d.data();
+      ctvs.push(u.username || u.email || d.id);
     });
     document.getElementById("adminListBox").innerHTML = admins.map(function (x) { return '<span class="ctv-chip">🛡️ ' + x + '</span>'; }).join("");
     document.getElementById("ctvListBox").innerHTML = ctvs.length
@@ -1040,13 +1083,13 @@
     await deleteDoc(targetDoc.ref);
     showMsg("Đã xóa hồ sơ người dùng " + (uData.username || uData.email), "adminBalFeedback");
   };
-
   window.addProduct = async function () {
     if (!isAdmin()) return;
     const name = String(document.getElementById("prodName").value || "").trim();
     const price = parseInt(document.getElementById("prodPrice").value, 10) || 0;
     if (!name || price <= 0) return showErr("Nhập tên gói và giá bán lớn hơn 0.", "adminProdFeedback");
-    await addDoc(collection(db, COL_PRODUCTS), { name: name, price: price, createdAt: serverTimestamp() });
+    const ref = await addDoc(collection(db, COL_PRODUCTS), { name: name, price: price, createdAt: serverTimestamp() });
+    await setDoc(stockMetaRef, { pkg: { [ref.id]: 0 } }, { merge: true });
     document.getElementById("prodName").value = ""; document.getElementById("prodPrice").value = "";
     showMsg("Đã thêm gói: " + name, "adminProdFeedback");
     await loadPublicCatalog(); await loadAdminDashboard();
@@ -1057,6 +1100,7 @@
     const prodId = document.getElementById("keyProdSelect").value;
     if (!prodId) return;
     await deleteDoc(doc(db, COL_PRODUCTS, prodId));
+    await syncMetaStockFromKeys();
     showMsg("Đã xóa gói key.", "adminImportFeedback");
     await loadPublicCatalog(); await loadAdminDashboard();
   };
@@ -1067,7 +1111,6 @@
     if (!formatted) return showErr("Vui lòng nhập ít nhất 1 mã key.", feedbackId);
     const list = formatted.split("\n");
 
-    // Ghi theo lô (batch 450 doc/lần) để nhập hàng trăm key không bị lag
     const CHUNK = 450;
     for (let i = 0; i < list.length; i += CHUNK) {
       const batch = writeBatch(db);
@@ -1078,6 +1121,13 @@
       }
       await batch.commit();
     }
+
+    const stockPatch = {};
+    if (poolType === "bulk") stockPatch.bulk = increment(list.length);
+    else if (poolType === "ctv") stockPatch.ctv = increment(list.length);
+    else stockPatch["pkg." + productId] = increment(list.length);
+
+    await updateDoc(stockMetaRef, stockPatch).catch(function () { return syncMetaStockFromKeys(); });
 
     showMsg("Đã nhập " + list.length + " key vào kho.", feedbackId);
     await loadPublicCatalog(); await loadAdminKeys();
@@ -1105,7 +1155,6 @@
     const filtered = list.filter(function (k) { return !q || String(k.code || "").toLowerCase().includes(q); });
     const box = document.getElementById(containerId);
     if (!filtered.length) { box.innerHTML = "<div style='color:#94a3b8; font-size:12.5px; margin-top:6px;'>Không có key chưa bán phù hợp.</div>"; return; }
-    // Giới hạn hiển thị tối đa 150 dòng để DOM nhẹ, không lag máy yếu
     const visible = filtered.slice(0, 150);
     const extraNote = filtered.length > 150 ? '<div style="color:#94a3b8; font-size:12px; margin-top:6px;">Đang hiển thị 150/' + filtered.length + ' key (dùng ô tìm kiếm để lọc nhanh).</div>' : "";
     box.innerHTML = visible.map(function (k) {
@@ -1142,6 +1191,15 @@
       await batch.commit();
     }
 
+    const stockPatch = {};
+    if (pool === "bulk") stockPatch.bulk = increment(-checked.length);
+    else if (pool === "ctv") stockPatch.ctv = increment(-checked.length);
+    else {
+      const prodId = document.getElementById("keyProdSelect").value;
+      if (prodId) stockPatch["pkg." + prodId] = increment(-checked.length);
+    }
+    await updateDoc(stockMetaRef, stockPatch).catch(function () { return syncMetaStockFromKeys(); });
+
     showMsg("Đã xóa " + checked.length + " key.", fbMap[pool]);
     await loadPublicCatalog(); await loadAdminKeys();
   };
@@ -1149,19 +1207,26 @@
   window.loadAdminKeys = async function () {
     if (!isAdmin()) return;
     const selProdId = document.getElementById("keyProdSelect").value;
-    const snap = await getDocs(query(collection(db, COL_KEYS), where("sold", "==", false)));
-    const pkgList = []; const bulkList = []; const ctvList = [];
-    snap.forEach(function (d) {
-      const kd = d.data();
-      if (isExpiredKey(kd)) return;
-      const item = Object.assign({ id: d.id }, kd);
-      if (kd.pool === "bulk" || kd.productId === BULK_PRODUCT_ID) bulkList.push(item);
-      else if (kd.pool === "ctv" || kd.productId === CTV_PRODUCT_ID) ctvList.push(item);
-      else if (!selProdId || kd.productId === selProdId) pkgList.push(item);
-    });
+    const queries = [
+      getDocs(query(collection(db, COL_KEYS), where("sold", "==", false), where("productId", "==", BULK_PRODUCT_ID), limit(300))),
+      getDocs(query(collection(db, COL_KEYS), where("sold", "==", false), where("productId", "==", CTV_PRODUCT_ID), limit(300)))
+    ];
+    if (selProdId) {
+      queries.push(getDocs(query(collection(db, COL_KEYS), where("sold", "==", false), where("productId", "==", selProdId), limit(300))));
+    }
+
+    const results = await Promise.all(queries);
+    const bulkList = []; const ctvList = []; const pkgList = [];
+
+    results[0].forEach(function (d) { const kd = d.data(); if (!isExpiredKey(kd)) bulkList.push(Object.assign({ id: d.id }, kd)); });
+    results[1].forEach(function (d) { const kd = d.data(); if (!isExpiredKey(kd)) ctvList.push(Object.assign({ id: d.id }, kd)); });
+    if (results[2]) {
+      results[2].forEach(function (d) { const kd = d.data(); if (!isExpiredKey(kd)) pkgList.push(Object.assign({ id: d.id }, kd)); });
+    }
+
     adminKeysCache = { pkg: pkgList, bulk: bulkList, ctv: ctvList };
-    document.getElementById("adminBulkStockText").textContent = bulkList.length + " key";
-    document.getElementById("adminCtvStockText").textContent = ctvList.length + " key";
+    document.getElementById("adminBulkStockText").textContent = (stockCounts.bulk || bulkList.length) + " key";
+    document.getElementById("adminCtvStockText").textContent = (stockCounts.ctv || ctvList.length) + " key";
     filterAdminKeys("pkg"); filterAdminKeys("bulk"); filterAdminKeys("ctv");
   };
 
@@ -1176,14 +1241,7 @@
 
   onAuthStateChanged(auth, async function (user) {
     currentUser = user;
-    await refreshUserProfile();
-    await loadPublicCatalog();
-    if (currentUser) {
-      await window.loadUserOrders();
-      await window.loadBalanceHistory();
-      if (isAdmin()) await window.loadAdminDashboard();
-    }
-    await window.loadLeaderboard();
+    await Promise.all([refreshUserProfile(), loadPublicCatalog()]);
   });
 </script>
 </body>
