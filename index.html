@@ -45,6 +45,7 @@
     .tabs-bar::-webkit-scrollbar { display: none; }
     .tab-btn { background: none; border: none; color: #94a3b8; font-size: 13.5px; font-weight: 700; padding: 6px 2px; margin: 0; width: auto; white-space: nowrap; border-radius: 0; border-bottom: 2px solid transparent; }
     .tab-btn.active { color: #38bdf8; border-bottom-color: #38bdf8; }
+
     .pkg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
     @media (max-width: 380px) { .pkg-grid { grid-template-columns: repeat(2, 1fr); } }
     .pkg-tile { background: #191e2c; border: 1.5px solid #2a3146; border-radius: 12px; padding: 10px 6px; text-align: center; cursor: pointer; transition: 0.15s; }
@@ -80,10 +81,13 @@
     .rank-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px; border-bottom: 1px solid #22283a; font-size: 13.5px; }
     .rank-row:last-child { border-bottom: none; }
     .rank-buyer { font-weight: 700; color: #f8fafc; word-break: break-all; }
+    .toast-box { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #14532d; color: #dcfce7; border: 1px solid #22c55e; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 700; z-index: 10000; display: none; }
   </style>
 </head>
 <body>
 <div class="wrap">
+  <div id="toastBox" class="toast-box"></div>
+
   <div id="lagNoticeBox" class="lag-notice" style="display:none;">
     <div style="font-weight:700; color:#fbbf24; font-size:14px;">⚠️ Thông báo hệ thống HỒNG NAM KEY</div>
     <div style="font-size:13px; margin-top:3px;">Kho key độc lập, khi nào thấy báo còn hàng mới tiến hành mua.</div>
@@ -135,6 +139,7 @@
   </div>
 
   <div id="globalErrBox" class="err"></div>
+
   <div id="authBox" class="card">
     <h2>⚡ HỒNG NAM KEY - Đăng nhập / Đăng ký</h2>
     <input id="emailInput" type="text" placeholder="Nhập tên tài khoản (VD: hongnam hoặc khach1)..." />
@@ -213,19 +218,6 @@
 
         <button id="buySelectedPkgBtn" class="pink" style="margin-top:10px;" onclick="buySelectedProduct()">⚡ Mua Key Ngay</button>
         <div id="buyPkgFeedback" class="err"></div>
-      </div>
-
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <h2 style="margin:0;">📦 Mua Tùy Chọn (400đ/key)</h2>
-          <span id="bulkStockBadge" style="font-size:12px; background:#1e293b; padding:4px 8px; border-radius:8px; color:#38bdf8;">Kho sỉ: 0 key</span>
-        </div>
-        <div style="font-size:12.5px; color:#94a3b8; margin-top:6px;">
-          Tối thiểu 20 key • Thành tiền: <b id="bulkCalcText" style="color:#38bdf8;">0đ</b>
-        </div>
-        <input id="bulkQtyInput" type="number" min="20" step="1" placeholder="Nhập số lượng key (VD: 20)" oninput="updateBulkCalc()" />
-        <button id="buyBulkBtn" class="green" onclick="buyBulkKeys()">Mua tùy chọn</button>
-        <div id="bulkFeedback" class="err"></div>
       </div>
     </div>
 
@@ -306,239 +298,7 @@
         </div>
         <div id="adminPkgKeysFeedback" class="err"></div>
         <div id="adminKeysList"></div>
-
-        <div class="item" style="margin-top:16px; border-color:#22c55e;">
-          <h3 style="color:#4ade80;">4. Kho Mua tùy chọn (400đ/key) — Còn: <span id="adminBulkStockText">0 key</span></h3>
-          <textarea id="bulkKeysTextarea" rows="4" placeholder="HN-SI-001&#10;HN-SI-002"></textarea>
-          <button class="green" onclick="importBulkKeys()">Nhập Key vào kho Tùy chọn</button>
-          <input id="bulkSearchInput" type="text" placeholder="Tìm key trong kho Tùy chọn..." oninput="filterAdminKeys('bulk')" />
-          <div class="toolbar">
-            <button class="dark" onclick="toggleSelectAll('bulk', true)">Chọn hết</button>
-            <button class="dark" onclick="toggleSelectAll('bulk', false)">Bỏ chọn</button>
-            <button class="red" onclick="deleteSelectedKeys('bulk')">Xóa đã chọn</button>
-          </div>
-          <div id="adminBulkFeedback" class="err"></div>
-          <div id="adminBulkKeysList"></div>
-        </div>
       </div>
     </div>
   </div>
 </div>
-
-<script>
-  const LAG_SNOOZE_KEY = "hongnam_lag_notice_until_2h";
-  const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
-  let latestModalKeyText = "";
-
-  function formatKeysOnePerLine(rawText) {
-    const cleaned = String(rawText || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
-    if (!cleaned) return "";
-    return cleaned.split(/\s*\|\s*|\s*,\s*|\n+/).map(function (s) { return s.trim(); }).filter(Boolean).join("\n");
-  }
-
-  window.addEventListener("error", function (ev) {
-    const errEl = document.getElementById("globalErrBox");
-    if (errEl && ev && ev.message) {
-      errEl.textContent = "Lỗi trang: " + ev.message;
-      errEl.style.display = "block";
-    }
-  });
-
-  function initLagNotice() {
-    const box = document.getElementById("lagNoticeBox");
-    if (!box) return;
-    const snoozeUntil = Number(localStorage.getItem(LAG_SNOOZE_KEY) || "0");
-    box.style.display = Date.now() < snoozeUntil ? "none" : "block";
-  }
-  function closeLagNotice() { document.getElementById("lagNoticeBox").style.display = "none"; }
-  function snoozeLagNotice2h() { localStorage.setItem(LAG_SNOOZE_KEY, String(Date.now() + TWO_HOURS_MS)); closeLagNotice(); }
-  function closeNapModal() { document.getElementById("napModalBackdrop").style.display = "none"; }
-  function closePassModal() { document.getElementById("passModalBackdrop").style.display = "none"; }
-
-  function switchTab(tabName) {
-    if (tabName === "admin" && typeof window.canOpenAdminTab === "function" && !window.canOpenAdminTab()) return;
-    ["buy", "keys", "history", "top", "admin"].forEach(function (t) {
-      const btn = document.getElementById("tabBtn_" + t);
-      const panel = document.getElementById("tabPanel_" + t);
-      if (btn) btn.classList.toggle("active", t === tabName);
-      if (panel) panel.style.display = (t === tabName) ? "block" : "none";
-    });
-    if (tabName === "keys" && typeof window.loadUserOrders === "function") window.loadUserOrders();
-    if (tabName === "history" && typeof window.loadBalanceHistory === "function") window.loadBalanceHistory();
-    if (tabName === "top" && typeof window.loadLeaderboard === "function") window.loadLeaderboard();
-    if (tabName === "admin" && typeof window.loadAdminDashboard === "function") window.loadAdminDashboard();
-  }
-
-  function openKeyModal(productName, keyText, purchasedAtText) {
-    latestModalKeyText = formatKeysOnePerLine(keyText);
-    document.getElementById("keyModalMeta").textContent = productName + " • " + purchasedAtText;
-    document.getElementById("keyModalCode").textContent = latestModalKeyText;
-    document.getElementById("keyModalBackdrop").style.display = "flex";
-  }
-  function closeKeyModal() { document.getElementById("keyModalBackdrop").style.display = "none"; }
-
-  async function copyTextToClipboard(text) {
-    const formatted = formatKeysOnePerLine(text);
-    if (!formatted) return false;
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(formatted);
-        return true;
-      }
-    } catch (e) {}
-    try {
-      const ta = document.createElement("textarea");
-      ta.value = formatted; ta.style.position = "fixed"; ta.style.opacity = "0";
-      document.body.appendChild(ta); ta.focus(); ta.select();
-      const ok = document.execCommand("copy");
-      document.body.removeChild(ta); return ok;
-    } catch (e) { return false; }
-  }
-
-  async function copyModalKey() {
-    const ok = await copyTextToClipboard(latestModalKeyText);
-    alert(ok ? "Đã copy key (mỗi key 1 dòng)!" : "Hãy giữ tay để copy mã key.");
-  }
-
-  async function copyOrderKey(encodedKey) {
-    const ok = await copyTextToClipboard(decodeURIComponent(encodedKey || ""));
-    if (ok && typeof window.showToastGlobal === "function") window.showToastGlobal("Đã copy mã key (mỗi key 1 dòng)!");
-  }
-
-  initLagNotice();
-</script>
-
-<script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import {
-    getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
-    signOut, onAuthStateChanged, updatePassword, EmailAuthProvider, reauthenticateWithCredential
-  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-  import {
-    getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc,
-    collection, getDocs, query, where, limit, increment, serverTimestamp, runTransaction, writeBatch
-  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-
-  const firebaseConfig = {
-    apiKey: "AIzaSyCV7PLpwTZYeCyq_MAUwLqeCiMEH5ccTKo",
-    authDomain: "hhhh-24c81.firebaseapp.com",
-    projectId: "hhhh-24c81",
-    storageBucket: "hhhh-24c81.firebasestorage.app",
-    messagingSenderId: "204973473369",
-    appId: "1:204973473369:web:fe9a01e7375fff94903b48",
-    measurementId: "G-LXG0VTEC5X"
-  };
-
-  const ROOT_ADMIN_USERNAME = "hongnam";
-  const INTERNAL_DOMAIN = "hongnam.key";
-  const ROOT_ADMIN_EMAIL = ROOT_ADMIN_USERNAME + "@" + INTERNAL_DOMAIN;
-  const BULK_PRODUCT_ID = "hn_bulk_400";
-  const BULK_MIN_QTY = 20;
-  const BULK_UNIT_PRICE = 400;
-  const KEY_TTL_DAYS = 30;
-  const KEY_TTL_MS = KEY_TTL_DAYS * 24 * 60 * 60 * 1000;
-
-  const COL_USERS = "hn_users";
-  const COL_PRODUCTS = "hn_products";
-  const COL_KEYS = "hn_keys";
-  const COL_ORDERS = "hn_orders";
-  const COL_BALANCE_LOGS = "hn_balance_logs";
-
-  const app = initializeApp(firebaseConfig);
-  const auth = getAuth(app);
-  const db = getFirestore(app);
-  const stockMetaRef = doc(db, "hn_meta", "stock");
-
-  let currentUser = null;
-  let currentDisplayName = "";
-  let currentIsAdmin = false;
-  let currentBalance = 0;
-  let currentTotalDeposited = 0;
-  let productsCache = [];
-  let selectedProductId = "";
-  let isPurchasing = false;
-
-  let adminKeysCache = { pkg: [], bulk: [] };
-  let stockCounts = { pkg: {}, bulk: 0 };
-
-  function fmtMoney(n) { return Number(n || 0).toLocaleString("vi-VN") + "đ"; }
-
-  function fmtDate(ts) {
-    if (!ts) return "Vừa xong";
-    const d = typeof ts.toDate === "function" ? ts.toDate() : new Date(ts);
-    if (isNaN(d.getTime())) return "Vừa xong";
-    return d.toLocaleString("vi-VN");
-  }
-
-  function isExpiredKey(docData) {
-    if (!docData || !docData.createdAt) return false;
-    const d = typeof docData.createdAt.toDate === "function" ? docData.createdAt.toDate() : new Date(docData.createdAt);
-    return (Date.now() - d.getTime()) > KEY_TTL_MS;
-  }
-
-  function getCleanUsername(displayName, email) {
-    const raw = String(displayName || "").trim();
-    if (raw) return raw;
-    const em = String(email || "").trim().toLowerCase();
-    return em.endsWith("@" + INTERNAL_DOMAIN) ? em.slice(0, -("@" + INTERNAL_DOMAIN).length) : em;
-  }
-
-  function isRootAdmin() {
-    if (!currentUser) return false;
-    const uname = getCleanUsername(currentDisplayName, currentUser.email).toLowerCase();
-    return currentUser.email === ROOT_ADMIN_EMAIL || uname === ROOT_ADMIN_USERNAME;
-  }
-
-  function isAdmin() { return Boolean(currentUser && (isRootAdmin() || currentIsAdmin)); }
-
-  function showErr(msg, targetId) {
-    const el = document.getElementById(targetId || "globalErrBox");
-    if (!el) return;
-    el.textContent = msg;
-    el.style.display = "block";
-  }
-
-  function requireLoginAction(feedbackId, message) {
-    if (currentUser) return true;
-    showErr(message || "Vui lòng đăng nhập tài khoản để thực hiện thao tác này.", feedbackId || "globalErrBox");
-    const authBox = document.getElementById("authBox");
-    if (authBox) {
-      authBox.style.display = "block";
-      authBox.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-    return false;
-  }
-
-  window.openNapModal = function () {
-    if (!requireLoginAction("globalErrBox", "Vui lòng đăng nhập trước khi nạp tiền.")) return;
-    document.getElementById("napModalBackdrop").style.display = "flex";
-  };
-
-  window.openPassModal = function () {
-    if (!requireLoginAction("globalErrBox", "Vui lòng đăng nhập trước khi đổi mật khẩu.")) return;
-    document.getElementById("oldPassInput").value = "";
-    document.getElementById("newPassInput").value = "";
-    document.getElementById("passFeedback").style.display = "none";
-    document.getElementById("passModalBackdrop").style.display = "flex";
-  };
-
-  window.canOpenAdminTab = function () {
-    if (!currentUser) {
-      switchTab("buy");
-      return requireLoginAction("globalErrBox", "Vui lòng đăng nhập tài khoản Admin (hongnam) để mở tab quản lý.");
-    }
-    if (!isAdmin()) { switchTab("buy"); return false; }
-    return true;
-  };
-
-  function toAuthEmail(rawInput) {
-    const cleaned = String(rawInput || "")
-      .trim().toLowerCase().replace(/\s+/g, "")
-      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9._-]/g, "");
-    if (!cleaned) return "";
-    return cleaned.includes("@") ? cleaned : cleaned + "@" + INTERNAL_DOMAIN;
-  }
-</script>
-</body>
-</html>
