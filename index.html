@@ -477,7 +477,8 @@
     signOut, onAuthStateChanged, updatePassword, EmailAuthProvider, reauthenticateWithCredential
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import {
-    getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc,
+    initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+    doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc,
     collection, getDocs, query, where, limit, serverTimestamp, runTransaction, writeBatch
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -516,7 +517,9 @@
   try {
     app = initializeApp(firebaseConfig);
     auth = getAuth(app);
-    db = getFirestore(app);
+    db = initializeFirestore(app, {
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+    });
   } catch (initErr) {
     showGlobalError("Lỗi khởi tạo Firebase: " + (initErr && initErr.message ? initErr.message : initErr));
   }
@@ -582,11 +585,7 @@
     const pad = (n) => String(n).padStart(2, "0");
     const label = `${pad(mondayUtc.getUTCDate())}/${pad(mondayUtc.getUTCMonth() + 1)} - ${pad(sundayUtc.getUTCDate())}/${pad(sundayUtc.getUTCMonth() + 1)} (${weekCode})`;
 
-    return {
-      docId: "week_" + weekCode,
-      weekCode,
-      label
-    };
+    return { docId: "week_" + weekCode, weekCode, label };
   }
 
   function getCleanUsername(displayName, email) {
@@ -806,7 +805,6 @@
       showGlobalError("Lỗi đăng xuất: " + (err && err.message ? err.message : err));
     }
   };
-
   window.openNapModal = function () {
     document.getElementById("napModalBackdrop").style.display = "flex";
   };
