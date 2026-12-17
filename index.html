@@ -478,17 +478,18 @@
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import {
     getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc,
-    collection, getDocs, query, where, limit, serverTimestamp, runTransaction, writeBatch, increment
+    collection, getDocs, query, where, limit, serverTimestamp, runTransaction, writeBatch
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   const firebaseConfig = {
-    apiKey: "AIzaSyCV7PLpwTZYeCyq_MAUwLqeCiMEH5ccTKo",
-    authDomain: "hhhh-24c81.firebaseapp.com",
-    projectId: "hhhh-24c81",
-    storageBucket: "hhhh-24c81.firebasestorage.app",
-    messagingSenderId: "204973473369",
-    appId: "1:204973473369:web:fe9a01e7375fff94903b48",
-    measurementId: "G-LXG0VTEC5X"
+    apiKey: "AIzaSyDbEMgvaYXcZTJCdTxiXZSaeY4S2kfqAJg",
+    authDomain: "hongnam-6538e.firebaseapp.com",
+    databaseURL: "https://hongnam-6538e-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "hongnam-6538e",
+    storageBucket: "hongnam-6538e.firebasestorage.app",
+    messagingSenderId: "132783877203",
+    appId: "1:132783877203:web:8c0c03ed4ff65943592aa6",
+    measurementId: "G-958S8WMEC7"
   };
 
   const ROOT_ADMIN_USERNAME = "hongnam";
@@ -544,7 +545,7 @@
     history: { at: 0, uid: "", html: "" },
     leaderboard: { at: 0, html: "" },
     roles: { at: 0, adminHtml: "", ctvHtml: "" },
-    revenue: { at: 0, weekId: "", weekly: 0, lifetime: 0 }
+    revenue: { at: 0, weekId: "", weekly: 0, lifetime: 0, label: "" }
   };
 
   function fmtMoney(n) { return Number(n || 0).toLocaleString("vi-VN") + "đ"; }
@@ -597,303 +598,236 @@
 
   function isRootAdmin() {
     if (!currentUser) return false;
-    const uname = getCleanUsername(currentDisplayName, currentUser.email).toLowerCase();
-    return currentUser.email === ROOT_ADMIN_EMAIL || uname === ROOT_ADMIN_USERNAME;
+    const uname = getCleanUsername(currentDisplayName, currentUser.email || "").toLowerCase();
+    const em = String(currentUser.email || "").trim().toLowerCase();
+    return uname === ROOT_ADMIN_USERNAME || em === ROOT_ADMIN_EMAIL;
   }
 
-  function isAdmin() { return Boolean(currentUser && (isRootAdmin() || currentIsAdmin)); }
-  function canBuyCtv() { return Boolean(isAdmin() || currentIsCtv); }
+  function isAdmin() {
+    return Boolean(currentUser && (currentIsAdmin || isRootAdmin()));
+  }
+
+  function canOpenAdminTab() {
+    if (!currentUser) {
+      showToastGlobal("Vui lòng đăng nhập tài khoản Admin trước!");
+      return false;
+    }
+    if (!isAdmin()) {
+      showToastGlobal("Tài khoản này không có quyền Admin!");
+      return false;
+    }
+    return true;
+  }
+
+  function toAuthEmail(rawInput) {
+    const val = String(rawInput || "").trim().toLowerCase();
+    if (!val) return "";
+    if (val.includes("@")) return val;
+    const clean = val.replace(/[^a-z0-9._-]/g, "");
+    return clean ? clean + "@" + INTERNAL_DOMAIN : "";
+  }
 
   function showBox(id, msg, isErr) {
     const el = document.getElementById(id);
     if (!el) return;
-    el.className = isErr === false ? "msg" : "err";
-    el.textContent = msg;
-    el.style.display = "block";
+    el.textContent = msg || "";
+    el.className = isErr ? "err" : "msg";
+    el.style.display = msg ? "block" : "none";
   }
 
   function hideBox(id) {
     const el = document.getElementById(id);
-    if (el) el.style.display = "none";
+    if (!el) return;
+    el.textContent = "";
+    el.style.display = "none";
   }
 
-  function requireLoginAction(feedbackId, message) {
-    if (currentUser) return true;
-    showBox(feedbackId || "globalErrBox", message || "Vui lòng đăng nhập tài khoản để thực hiện thao tác này.", true);
-    const authBox = document.getElementById("authBox");
-    if (authBox) {
-      authBox.style.display = "block";
-      authBox.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-    return false;
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
 
-  window.openNapModal = function () {
-    if (!requireLoginAction("globalErrBox", "Vui lòng đăng nhập trước khi nạp tiền.")) return;
-    document.getElementById("napModalBackdrop").style.display = "flex";
-  };
-
-  window.openPassModal = function () {
-    if (!requireLoginAction("globalErrBox", "Vui lòng đăng nhập trước khi đổi mật khẩu.")) return;
-    document.getElementById("oldPassInput").value = "";
-    document.getElementById("newPassInput").value = "";
-    hideBox("passFeedback");
-    document.getElementById("passModalBackdrop").style.display = "flex";
-  };
-
-  window.canOpenAdminTab = function () {
-    if (!currentUser) {
-      switchTab("buy");
-      return requireLoginAction("globalErrBox", "Vui lòng đăng nhập tài khoản Admin (hongnam) để mở tab quản lý.");
-    }
-    if (!isAdmin()) { switchTab("buy"); return false; }
-    return true;
-  };
-
-  function toAuthEmail(rawInput) {
-    const cleaned = String(rawInput || "")
-      .trim().toLowerCase().replace(/\s+/g, "")
-      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9._@-]/g, "");
-    if (!cleaned) return "";
-    if (cleaned.includes("@")) {
-      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned) ? cleaned : "";
-    }
-    const uname = cleaned.replace(/[^a-z0-9._-]/g, "");
-    return uname ? uname + "@" + INTERNAL_DOMAIN : "";
-  }
-
-  function renderProfileAndStats() {
-    const displayEl = document.getElementById("profileDisplayName");
+  function renderProfileHeader() {
+    const nameEl = document.getElementById("profileDisplayName");
+    const roleEl = document.getElementById("profileRoleBadge");
+    const ctvEl = document.getElementById("profileCtvBadge");
     const subEl = document.getElementById("profileEmailSub");
-    const badgeEl = document.getElementById("profileRoleBadge");
-    const ctvBadgeEl = document.getElementById("profileCtvBadge");
-    const avatarEl = document.getElementById("avatarCircle");
+    const avEl = document.getElementById("avatarCircle");
     const adminTabBtn = document.getElementById("tabBtn_admin");
-    const adminRoleSec = document.getElementById("adminRoleSection");
 
     if (!currentUser) {
-      displayEl.textContent = "Khách";
-      subEl.textContent = "Xem gói key tự do • Đăng nhập để mua hoặc quản lý";
-      badgeEl.textContent = "Chưa đăng nhập";
-      badgeEl.className = "role-badge";
-      ctvBadgeEl.style.display = "none";
-      avatarEl.textContent = "H";
-      adminTabBtn.style.display = "none";
-      if (adminRoleSec) adminRoleSec.style.display = "none";
-      document.getElementById("statBalance").textContent = "0đ";
-      document.getElementById("statTotalSpent").textContent = "0đ";
-      document.getElementById("statTotalKeys").textContent = "0";
-      document.getElementById("statTotalDeposited").textContent = "0đ";
+      if (nameEl) nameEl.textContent = "Khách";
+      if (roleEl) roleEl.textContent = "Chưa đăng nhập";
+      if (ctvEl) ctvEl.style.display = "none";
+      if (subEl) subEl.textContent = "Xem gói key tự do • Đăng nhập để mua hoặc quản lý";
+      if (avEl) avEl.textContent = "H";
+      if (adminTabBtn) adminTabBtn.style.display = "none";
       return;
     }
 
-    const cleanName = getCleanUsername(currentDisplayName, currentUser.email) || "User";
-    displayEl.textContent = cleanName;
-    subEl.textContent = currentUser.email || "";
-    avatarEl.textContent = cleanName.charAt(0).toUpperCase() || "U";
+    const uname = getCleanUsername(currentDisplayName, currentUser.email || "") || "user";
+    if (nameEl) nameEl.textContent = uname;
+    if (avEl) avEl.textContent = uname.charAt(0).toUpperCase() || "H";
+    if (subEl) subEl.textContent = currentUser.email || ("ID: " + currentUser.uid);
 
-    if (isRootAdmin()) {
-      badgeEl.textContent = "ADMIN GỐC";
-      badgeEl.className = "role-badge";
-    } else if (isAdmin()) {
-      badgeEl.textContent = "ADMIN";
-      badgeEl.className = "role-badge";
-    } else {
-      badgeEl.textContent = "THÀNH VIÊN";
-      badgeEl.className = "ctv-badge";
+    if (roleEl) {
+      if (isRootAdmin()) roleEl.textContent = "Chủ hệ thống (Admin)";
+      else if (currentIsAdmin) roleEl.textContent = "Admin";
+      else roleEl.textContent = "Thành viên";
     }
-
-    ctvBadgeEl.style.display = canBuyCtv() ? "inline-block" : "none";
-    adminTabBtn.style.display = isAdmin() ? "inline-block" : "none";
-    if (adminRoleSec) adminRoleSec.style.display = isRootAdmin() ? "block" : "none";
-
-    document.getElementById("statBalance").textContent = fmtMoney(currentBalance);
-    document.getElementById("statTotalSpent").textContent = fmtMoney(currentTotalSpent);
-    document.getElementById("statTotalKeys").textContent = String(currentTotalKeys);
-    document.getElementById("statTotalDeposited").textContent = fmtMoney(currentTotalDeposited);
+    if (ctvEl) ctvEl.style.display = currentIsCtv ? "inline-block" : "none";
+    if (adminTabBtn) adminTabBtn.style.display = isAdmin() ? "inline-block" : "none";
   }
 
-  async function ensureUserDoc(user, preferredUsername) {
+  function renderStatsBox() {
+    const balEl = document.getElementById("statBalance");
+    const spentEl = document.getElementById("statTotalSpent");
+    const keysEl = document.getElementById("statTotalKeys");
+    const depEl = document.getElementById("statTotalDeposited");
+    if (balEl) balEl.textContent = fmtMoney(currentBalance);
+    if (spentEl) spentEl.textContent = fmtMoney(currentTotalSpent);
+    if (keysEl) keysEl.textContent = String(Number(currentTotalKeys || 0));
+    if (depEl) depEl.textContent = fmtMoney(currentTotalDeposited);
+  }
+
+  async function ensureUserDoc(user, preferredUsername = "") {
+    if (!db || !user) return;
     const ref = doc(db, COL_USERS, user.uid);
     const snap = await getDoc(ref);
-    const fallbackName = getCleanUsername(preferredUsername, user.email) || "user_" + user.uid.slice(0, 6);
-    const shouldBeRootAdmin = (user.email === ROOT_ADMIN_EMAIL) || (fallbackName.toLowerCase() === ROOT_ADMIN_USERNAME);
+    const cleanName = getCleanUsername(preferredUsername || (snap.exists() ? snap.data().username : ""), user.email || "");
+    const rootFlag = cleanName.toLowerCase() === ROOT_ADMIN_USERNAME || String(user.email || "").toLowerCase() === ROOT_ADMIN_EMAIL;
 
     if (!snap.exists()) {
-      const initialData = {
-        email: user.email || "",
-        username: fallbackName,
+      await setDoc(ref, {
+        uid: user.uid,
+        username: cleanName,
+        email: String(user.email || "").toLowerCase(),
         balance: 0,
         totalSpent: 0,
         totalKeys: 0,
         totalDeposited: 0,
-        isAdmin: shouldBeRootAdmin,
+        isAdmin: rootFlag,
         isCtv: false,
         createdAt: serverTimestamp()
-      };
-      await setDoc(ref, initialData);
-      return initialData;
+      });
+    } else if (rootFlag && !snap.data().isAdmin) {
+      await updateDoc(ref, { isAdmin: true, username: cleanName });
     }
-
-    const data = snap.data() || {};
-    const patch = {};
-    if (!data.username && fallbackName) patch.username = fallbackName;
-    if (shouldBeRootAdmin && !data.isAdmin) patch.isAdmin = true;
-    if (typeof data.balance !== "number") patch.balance = Number(data.balance || 0);
-    if (typeof data.totalSpent !== "number") patch.totalSpent = Number(data.totalSpent || 0);
-    if (typeof data.totalKeys !== "number") patch.totalKeys = Number(data.totalKeys || 0);
-    if (typeof data.totalDeposited !== "number") patch.totalDeposited = Number(data.totalDeposited || 0);
-    if (typeof data.isCtv !== "boolean") patch.isCtv = Boolean(data.isCtv);
-    if (Object.keys(patch).length > 0) await updateDoc(ref, patch);
-
-    return { ...data, ...patch };
   }
 
-  async function refreshCurrentUserProfile() {
-    if (!currentUser) {
-      currentDisplayName = ""; currentIsAdmin = false; currentIsCtv = false;
-      currentBalance = 0; currentTotalSpent = 0; currentTotalKeys = 0; currentTotalDeposited = 0;
-      renderProfileAndStats();
-      return;
-    }
-    const uData = await ensureUserDoc(currentUser, currentDisplayName);
-    currentDisplayName = getCleanUsername(uData.username, currentUser.email);
-    currentIsAdmin = Boolean(uData.isAdmin) || isRootAdmin();
-    currentIsCtv = Boolean(uData.isCtv);
-    currentBalance = Number(uData.balance || 0);
-    currentTotalSpent = Number(uData.totalSpent || 0);
-    currentTotalKeys = Number(uData.totalKeys || 0);
-    currentTotalDeposited = Number(uData.totalDeposited || 0);
-    renderProfileAndStats();
-  }
-
-  async function recordEarnedRevenue(amount) {
-    const numAmount = Number(amount || 0);
-    if (numAmount <= 0) return;
-    const weekInfo = getWeekInfo(new Date());
-    const weekRef = doc(db, COL_STATS, weekInfo.docId);
-    const lifeRef = doc(db, COL_STATS, LIFETIME_STATS_DOC_ID);
-
-    await Promise.all([
-      setDoc(weekRef, {
-        weekCode: weekInfo.weekCode,
-        label: weekInfo.label,
-        totalEarned: increment(numAmount),
-        updatedAt: serverTimestamp()
-      }, { merge: true }),
-      setDoc(lifeRef, {
-        totalEarned: increment(numAmount),
-        updatedAt: serverTimestamp()
-      }, { merge: true })
-    ]);
-
-    sessionCache.revenue.at = 0;
-  }
-
-  window.refreshRevenueStats = async function (force = false) {
-    if (!isAdmin()) return;
-    const weekInfo = getWeekInfo(new Date());
-    const weekEl = document.getElementById("statWeeklyEarned");
-    const lifeEl = document.getElementById("statLifetimeEarned");
-    const cycleEl = document.getElementById("weeklyCycleLabel");
-    if (cycleEl) cycleEl.textContent = "Chu kỳ: " + weekInfo.label;
-
-    if (!force && (Date.now() - sessionCache.revenue.at) < CACHE_TTL_MS && sessionCache.revenue.weekId === weekInfo.docId) {
-      if (weekEl) weekEl.textContent = fmtMoney(sessionCache.revenue.weekly);
-      if (lifeEl) lifeEl.textContent = fmtMoney(sessionCache.revenue.lifetime);
+  async function refreshCurrentUserProfile(userParam = null) {
+    const activeUser = userParam || (auth && auth.currentUser) || currentUser || null;
+    if (!activeUser || !db) {
+      currentUser = null;
+      currentDisplayName = "";
+      currentIsAdmin = false;
+      currentIsCtv = false;
+      currentBalance = 0;
+      currentTotalSpent = 0;
+      currentTotalKeys = 0;
+      currentTotalDeposited = 0;
+      renderProfileHeader();
+      renderStatsBox();
       return;
     }
 
-    try {
-      const [weekSnap, lifeSnap] = await Promise.all([
-        getDoc(doc(db, COL_STATS, weekInfo.docId)),
-        getDoc(doc(db, COL_STATS, LIFETIME_STATS_DOC_ID))
-      ]);
-      const weeklyVal = weekSnap.exists() ? Number(weekSnap.data().totalEarned || 0) : 0;
-      const lifetimeVal = lifeSnap.exists() ? Number(lifeSnap.data().totalEarned || 0) : 0;
+    currentUser = activeUser;
+    await ensureUserDoc(activeUser);
+    const snap = await getDoc(doc(db, COL_USERS, activeUser.uid));
+    const data = snap.exists() ? snap.data() : {};
+    currentDisplayName = getCleanUsername(data.username, activeUser.email || "");
+    currentIsAdmin = Boolean(data.isAdmin) || isRootAdmin();
+    currentIsCtv = Boolean(data.isCtv);
+    currentBalance = Number(data.balance || 0);
+    currentTotalSpent = Number(data.totalSpent || 0);
+    currentTotalKeys = Number(data.totalKeys || 0);
+    currentTotalDeposited = Number(data.totalDeposited || 0);
 
-      sessionCache.revenue = {
-        at: Date.now(),
-        weekId: weekInfo.docId,
-        weekly: weeklyVal,
-        lifetime: lifetimeVal
-      };
-
-      if (weekEl) weekEl.textContent = fmtMoney(weeklyVal);
-      if (lifeEl) lifeEl.textContent = fmtMoney(lifetimeVal);
-    } catch (e) {
-      if (weekEl) weekEl.textContent = "Lỗi tải";
-      if (lifeEl) lifeEl.textContent = "Lỗi tải";
-    }
-  };
+    renderProfileHeader();
+    renderStatsBox();
+  }
 
   window.loginUser = async function () {
-    if (isAuthBusy) return;
+    if (!auth || isAuthBusy) return;
     hideBox("authFeedback");
-    if (!requireLoginAction && !auth) return;
-    const email = toAuthEmail(document.getElementById("emailInput").value);
+    const rawUser = document.getElementById("emailInput").value.trim();
     const pass = document.getElementById("passInput").value;
-    if (!email || !pass) { showBox("authFeedback", "Vui lòng nhập đầy đủ tên tài khoản và mật khẩu.", true); return; }
+    const email = toAuthEmail(rawUser);
+    if (!email || !pass) return showBox("authFeedback", "Vui lòng nhập đầy đủ tên tài khoản và mật khẩu.", true);
+
     isAuthBusy = true;
     try {
       const cred = await signInWithEmailAndPassword(auth, email, pass);
-      currentUser = cred.user;
-      await refreshCurrentUserProfile();
+      await refreshCurrentUserProfile(cred.user);
       await loadProductsAndStock(true);
       showToastGlobal("Đăng nhập thành công!");
     } catch (err) {
-      showBox("authFeedback", "Đăng nhập thất bại: " + (err.message || err), true);
+      showBox("authFeedback", "Đăng nhập thất bại: " + (err && err.message ? err.message : err), true);
     } finally {
       isAuthBusy = false;
     }
   };
 
   window.registerUser = async function () {
-    if (isAuthBusy) return;
+    if (!auth || isAuthBusy) return;
     hideBox("authFeedback");
-    const rawAccount = document.getElementById("emailInput").value.trim();
-    const email = toAuthEmail(rawAccount);
+    const rawUser = document.getElementById("emailInput").value.trim();
     const pass = document.getElementById("passInput").value;
-    if (!email) { showBox("authFeedback", "Tên tài khoản không hợp lệ (chỉ dùng chữ, số, dấu chấm/gạch dưới).", true); return; }
-    if (pass.length < 6) { showBox("authFeedback", "Mật khẩu phải có ít nhất 6 ký tự.", true); return; }
+    const cleanName = rawUser.includes("@") ? rawUser.split("@")[0] : rawUser.replace(/[^a-zA-Z0-9._-]/g, "");
+    const email = toAuthEmail(rawUser);
+    if (!cleanName || cleanName.length < 2) return showBox("authFeedback", "Tên tài khoản tối thiểu 2 ký tự.", true);
+    if (!pass || pass.length < 6) return showBox("authFeedback", "Mật khẩu tối thiểu 6 ký tự.", true);
+
     isAuthBusy = true;
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, pass);
-      currentUser = cred.user;
-      const cleanName = rawAccount.includes("@") ? rawAccount.split("@")[0] : rawAccount;
       await ensureUserDoc(cred.user, cleanName);
-      await refreshCurrentUserProfile();
+      await refreshCurrentUserProfile(cred.user);
       await loadProductsAndStock(true);
-      showToastGlobal("Đăng ký thành công!");
+      showToastGlobal("Đăng ký tài khoản thành công!");
     } catch (err) {
-      showBox("authFeedback", "Đăng ký thất bại: " + (err.message || err), true);
+      showBox("authFeedback", "Đăng ký thất bại: " + (err && err.message ? err.message : err), true);
     } finally {
       isAuthBusy = false;
     }
   };
 
   window.logoutUser = async function () {
-    if (!currentUser) { showToastGlobal("Bạn đang ở chế độ khách."); return; }
+    if (!auth) return;
     try {
       await signOut(auth);
-      currentUser = null;
-      sessionCache.orders.uid = "";
-      sessionCache.history.uid = "";
-      renderProfileAndStats();
+      await refreshCurrentUserProfile(null);
       switchTab("buy");
       showToastGlobal("Đã đăng xuất.");
     } catch (err) {
-      showGlobalError("Lỗi đăng xuất: " + (err.message || err));
+      showGlobalError("Lỗi đăng xuất: " + (err && err.message ? err.message : err));
     }
   };
 
-  window.changeUserPassword = async function () {
+  window.openNapModal = function () {
+    document.getElementById("napModalBackdrop").style.display = "flex";
+  };
+
+  window.openPassModal = function () {
+    if (!currentUser) return showToastGlobal("Vui lòng đăng nhập để đổi mật khẩu!");
+    document.getElementById("oldPassInput").value = "";
+    document.getElementById("newPassInput").value = "";
     hideBox("passFeedback");
-    if (!currentUser || !currentUser.email) { showBox("passFeedback", "Vui lòng đăng nhập lại.", true); return; }
+    document.getElementById("passModalBackdrop").style.display = "flex";
+  };
+
+  window.changeUserPassword = async function () {
+    if (!currentUser) return;
     const oldPass = document.getElementById("oldPassInput").value;
     const newPass = document.getElementById("newPassInput").value;
-    if (!oldPass || newPass.length < 6) { showBox("passFeedback", "Mật khẩu cũ không được trống và mật khẩu mới tối thiểu 6 ký tự.", true); return; }
+    hideBox("passFeedback");
+    if (!oldPass || !newPass || newPass.length < 6) {
+      showBox("passFeedback", "Mật khẩu mới phải từ 6 ký tự trở lên.", true);
+      return;
+    }
     try {
       const cred = EmailAuthProvider.credential(currentUser.email, oldPass);
       await reauthenticateWithCredential(currentUser, cred);
@@ -901,232 +835,343 @@
       closePassModal();
       showToastGlobal("Đổi mật khẩu thành công!");
     } catch (err) {
-      showBox("passFeedback", "Đổi mật khẩu thất bại: " + (err.message || err), true);
+      showBox("passFeedback", "Lỗi: Mật khẩu cũ không đúng hoặc cần đăng nhập lại.", true);
     }
-  };
-
-  function renderProductGrid() {
-    const grid = document.getElementById("pkgGridContainer");
-    if (!grid) return;
-    if (!productsCache.length) {
-      grid.innerHTML = `<div style="grid-column:1/-1; color:#94a3b8; font-size:13px;">Chưa có gói key nào.</div>`;
-      updateSelectedPkgSummary();
-      return;
-    }
-    if (!selectedProductId || !productsCache.some(p => p.id === selectedProductId)) {
-      selectedProductId = productsCache[0].id;
-    }
-    grid.innerHTML = productsCache.map(p => {
-      const count = Number(stockCounts[p.id] || 0);
-      const active = p.id === selectedProductId ? "selected" : "";
-      return `
-        <div class="pkg-tile ${active}" onclick="selectPkg('${p.id}')">
-          <div class="pkg-tile-name">${p.name}</div>
-          <div class="pkg-tile-price">${fmtMoney(p.price)}</div>
-          <div class="pkg-tile-stock">Kho: ${count} key</div>
-        </div>
-      `;
-    }).join("");
-    updateSelectedPkgSummary();
-  }
-
-  window.selectPkg = function (prodId) {
-    selectedProductId = prodId;
-    renderProductGrid();
-  };
-
-  window.stepSelectedPkgQty = function (delta) {
-    const inp = document.getElementById("selectedPkgQtyInput");
-    const next = Math.max(1, (parseInt(inp.value, 10) || 1) + delta);
-    inp.value = String(next);
-    updateSelectedPkgSummary();
-  };
-
-  window.onSelectedPkgQtyInput = function () {
-    const inp = document.getElementById("selectedPkgQtyInput");
-    if ((parseInt(inp.value, 10) || 0) < 1) inp.value = "1";
-    updateSelectedPkgSummary();
-  };
-
-  function updateSelectedPkgSummary() {
-    const pkg = productsCache.find(p => p.id === selectedProductId);
-    const qty = Math.max(1, parseInt(document.getElementById("selectedPkgQtyInput").value, 10) || 1);
-    const sumEl = document.getElementById("selectedPkgSummary");
-    const totEl = document.getElementById("selectedPkgTotal");
-    if (!pkg) {
-      sumEl.textContent = "Chưa chọn gói";
-      totEl.textContent = "0đ";
-      return;
-    }
-    sumEl.textContent = `${pkg.name} x${qty}`;
-    totEl.textContent = fmtMoney(Number(pkg.price || 0) * qty);
-  }
-
-  window.updateCtvCalc = function () {
-    const qty = Math.max(0, parseInt(document.getElementById("ctvQtyInput").value, 10) || 0);
-    document.getElementById("ctvCalcText").textContent = fmtMoney(qty * CTV_UNIT_PRICE);
   };
 
   async function loadProductsAndStock(force = false) {
     if (!db) return;
     const now = Date.now();
-    if (!force && productsCache.length > 0 && (now - sessionCache.productsAt) < CACHE_TTL_MS && (now - sessionCache.stockAt) < CACHE_TTL_MS) {
-      renderProductGrid();
-      document.getElementById("ctvStockBadge").textContent = `Kho CTV: ${ctvStockCount} key`;
-      return;
-    }
+    const shouldLoadProducts = force || productsCache.length === 0 || (now - sessionCache.productsAt > CACHE_TTL_MS);
+    const shouldLoadStock = force || (now - sessionCache.stockAt > CACHE_TTL_MS);
 
-    try {
+    if (shouldLoadProducts) {
       const prodSnap = await getDocs(collection(db, COL_PRODUCTS));
-      const list = [];
-      prodSnap.forEach(d => list.push({ id: d.id, ...d.data() }));
-      list.sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
-      productsCache = list;
-      sessionCache.productsAt = Date.now();
-
-      const keySnap = await getDocs(query(collection(db, COL_KEYS), where("used", "==", false), limit(500)));
-      const nextCounts = {};
-      let nextCtv = 0;
-      keySnap.forEach(d => {
-        const data = d.data() || {};
-        if (isExpiredKey(data)) return;
-        if (data.productId === CTV_PRODUCT_ID) {
-          nextCtv += 1;
-        } else if (data.productId) {
-          nextCounts[data.productId] = (nextCounts[data.productId] || 0) + 1;
-        }
+      const arr = [];
+      prodSnap.forEach(function (docSnap) {
+        const d = docSnap.data() || {};
+        arr.push({
+          id: docSnap.id,
+          name: String(d.name || "Gói key"),
+          price: Number(d.price || 0),
+          createdAtMs: getCreatedAtMs(d)
+        });
       });
-
-      stockCounts = nextCounts;
-      ctvStockCount = nextCtv;
-      sessionCache.stockAt = Date.now();
-
-      renderProductGrid();
-      document.getElementById("ctvStockBadge").textContent = `Kho CTV: ${ctvStockCount} key`;
-      const adminCtvText = document.getElementById("adminCtvStockText");
-      if (adminCtvText) adminCtvText.textContent = `${ctvStockCount} key`;
-    } catch (e) {
-      showGlobalError("Lỗi tải gói hàng / kho key: " + (e.message || e));
+      arr.sort(function (a, b) { return a.price - b.price || a.createdAtMs - b.createdAtMs; });
+      productsCache = arr;
+      sessionCache.productsAt = now;
     }
+
+    if (shouldLoadStock) {
+      stockCounts = {};
+      ctvStockCount = 0;
+      const keyQuery = query(collection(db, COL_KEYS), where("used", "==", false), limit(1500));
+      const keySnap = await getDocs(keyQuery);
+      keySnap.forEach(function (kDoc) {
+        const kd = kDoc.data() || {};
+        if (isExpiredKey(kd)) return;
+        const pid = String(kd.productId || "");
+        if (pid === CTV_PRODUCT_ID) ctvStockCount++;
+        else if (pid) stockCounts[pid] = (stockCounts[pid] || 0) + 1;
+      });
+      sessionCache.stockAt = now;
+    }
+
+    renderPkgGrid();
+    updateCtvStockUI();
+    populateProductSelect();
   }
 
-  async function executeKeyPurchase({ productId, productName, unitPrice, qty, feedbackId }) {
-    hideBox(feedbackId);
-    if (!requireLoginAction(feedbackId, "Vui lòng đăng nhập để mua key.")) return;
-    if (isPurchasing) return;
+  function renderPkgGrid() {
+    const grid = document.getElementById("pkgGridContainer");
+    if (!grid) return;
+    if (!productsCache.length) {
+      grid.innerHTML = "<div style='grid-column:1/-1; color:#94a3b8; font-size:13px;'>Chưa có gói key nào. Admin hãy tạo gói mới.</div>";
+      selectedProductId = "";
+      updateSelectedPkgSummary();
+      return;
+    }
+    if (!selectedProductId || !productsCache.some(function (p) { return p.id === selectedProductId; })) {
+      selectedProductId = productsCache[0].id;
+    }
+    grid.innerHTML = productsCache.map(function (p) {
+      const stock = Number(stockCounts[p.id] || 0);
+      const selClass = p.id === selectedProductId ? " selected" : "";
+      return `
+        <div class="pkg-tile${selClass}" onclick="selectProductTile('${p.id}')">
+          <div class="pkg-tile-name">${escapeHtml(p.name)}</div>
+          <div class="pkg-tile-price">${fmtMoney(p.price)}</div>
+          <div class="pkg-tile-stock">Còn: ${stock} key</div>
+        </div>`;
+    }).join("");
+    updateSelectedPkgSummary();
+  }
 
-    const cleanQty = Math.max(1, parseInt(qty, 10) || 1);
-    const totalCost = Number(unitPrice || 0) * cleanQty;
-    if (currentBalance < totalCost) {
-      showBox(feedbackId, `Số dư không đủ (cần ${fmtMoney(totalCost)}, hiện có ${fmtMoney(currentBalance)}).`, true);
+  window.selectProductTile = function (pid) {
+    selectedProductId = pid;
+    renderPkgGrid();
+  };
+
+  window.stepSelectedPkgQty = function (delta) {
+    const inp = document.getElementById("selectedPkgQtyInput");
+    const cur = Math.max(1, parseInt(inp.value || "1", 10) || 1);
+    inp.value = String(Math.max(1, cur + delta));
+    updateSelectedPkgSummary();
+  };
+
+  window.onSelectedPkgQtyInput = function () {
+    updateSelectedPkgSummary();
+  };
+
+  function updateSelectedPkgSummary() {
+    const sumEl = document.getElementById("selectedPkgSummary");
+    const totEl = document.getElementById("selectedPkgTotal");
+    const inp = document.getElementById("selectedPkgQtyInput");
+    const qty = Math.max(1, parseInt((inp && inp.value) || "1", 10) || 1);
+    const prod = productsCache.find(function (p) { return p.id === selectedProductId; });
+    if (!prod) {
+      if (sumEl) sumEl.textContent = "Chưa chọn gói";
+      if (totEl) totEl.textContent = "0đ";
+      return;
+    }
+    if (sumEl) sumEl.textContent = `${escapeHtml(prod.name)} x${qty}`;
+    if (totEl) totEl.textContent = fmtMoney(prod.price * qty);
+  }
+
+  function updateCtvStockUI() {
+    const badge = document.getElementById("ctvStockBadge");
+    const adminText = document.getElementById("adminCtvStockText");
+    if (badge) badge.textContent = `Kho CTV: ${ctvStockCount} key`;
+    if (adminText) adminText.textContent = `${ctvStockCount} key`;
+  }
+
+  window.updateCtvCalc = function () {
+    const qty = Math.max(0, parseInt(document.getElementById("ctvQtyInput").value || "0", 10) || 0);
+    const el = document.getElementById("ctvCalcText");
+    if (el) el.textContent = fmtMoney(qty * CTV_UNIT_PRICE);
+  };
+
+  async function recordEarnedRevenue(amount) {
+    const amt = Number(amount || 0);
+    if (!db || amt <= 0) return;
+    const wk = getWeekInfo();
+    const weekRef = doc(db, COL_STATS, wk.docId);
+    const lifeRef = doc(db, COL_STATS, LIFETIME_STATS_DOC_ID);
+
+    await runTransaction(db, async function (tx) {
+      const wSnap = await tx.get(weekRef);
+      const lSnap = await tx.get(lifeRef);
+
+      if (!wSnap.exists()) {
+        tx.set(weekRef, {
+          type: "weekly",
+          weekCode: wk.weekCode,
+          label: wk.label,
+          totalEarned: amt,
+          updatedAt: serverTimestamp()
+        });
+      } else {
+        tx.update(weekRef, {
+          totalEarned: Number(wSnap.data().totalEarned || 0) + amt,
+          label: wk.label,
+          updatedAt: serverTimestamp()
+        });
+      }
+
+      if (!lSnap.exists()) {
+        tx.set(lifeRef, {
+          type: "lifetime",
+          totalEarned: amt,
+          updatedAt: serverTimestamp()
+        });
+      } else {
+        tx.update(lifeRef, {
+          totalEarned: Number(lSnap.data().totalEarned || 0) + amt,
+          updatedAt: serverTimestamp()
+        });
+      }
+    });
+
+    sessionCache.revenue.at = 0;
+  }
+
+  window.refreshRevenueStats = async function (force = false) {
+    if (!db || !isAdmin()) return;
+    const wk = getWeekInfo();
+    const weekEl = document.getElementById("statWeeklyEarned");
+    const lifeEl = document.getElementById("statLifetimeEarned");
+    const labelEl = document.getElementById("weeklyCycleLabel");
+
+    const now = Date.now();
+    if (!force && sessionCache.revenue.weekId === wk.docId && (now - sessionCache.revenue.at) < CACHE_TTL_MS) {
+      if (weekEl) weekEl.textContent = fmtMoney(sessionCache.revenue.weekly);
+      if (lifeEl) lifeEl.textContent = fmtMoney(sessionCache.revenue.lifetime);
+      if (labelEl) labelEl.textContent = sessionCache.revenue.label || wk.label;
       return;
     }
 
-    isPurchasing = true;
     try {
-      const candidateSnap = await getDocs(query(collection(db, COL_KEYS), where("productId", "==", productId), where("used", "==", false), limit(cleanQty + 15)));
-      const validDocs = candidateSnap.docs.filter(d => !isExpiredKey(d.data() || {})).slice(0, cleanQty);
+      const [wSnap, lSnap] = await Promise.all([
+        getDoc(doc(db, COL_STATS, wk.docId)),
+        getDoc(doc(db, COL_STATS, LIFETIME_STATS_DOC_ID))
+      ]);
+      const weeklyVal = wSnap.exists() ? Number(wSnap.data().totalEarned || 0) : 0;
+      const lifetimeVal = lSnap.exists() ? Number(lSnap.data().totalEarned || 0) : 0;
+      const cycleLabel = (wSnap.exists() && wSnap.data().label) ? wSnap.data().label : wk.label;
 
-      if (validDocs.length < cleanQty) {
-        showBox(feedbackId, `Kho chỉ còn ${validDocs.length} key khả dụng cho gói này.`, true);
+      sessionCache.revenue = {
+        at: now,
+        weekId: wk.docId,
+        weekly: weeklyVal,
+        lifetime: lifetimeVal,
+        label: cycleLabel
+      };
+
+      if (weekEl) weekEl.textContent = fmtMoney(weeklyVal);
+      if (lifeEl) lifeEl.textContent = fmtMoney(lifetimeVal);
+      if (labelEl) labelEl.textContent = cycleLabel;
+    } catch (e) {
+      if (weekEl) weekEl.textContent = "Lỗi tải";
+      if (lifeEl) lifeEl.textContent = "Lỗi tải";
+    }
+  };
+
+  async function processKeyPurchase({ productId, productName, unitPrice, qty, logType, feedbackId, btnId }) {
+    if (!db || isPurchasing) return;
+    hideBox(feedbackId);
+    if (!currentUser) return showBox(feedbackId, "Vui lòng đăng nhập trước khi mua key.", true);
+
+    const safeQty = Math.max(1, parseInt(qty || "1", 10) || 1);
+    const totalCost = Number(unitPrice || 0) * safeQty;
+
+    isPurchasing = true;
+    const btn = btnId ? document.getElementById(btnId) : null;
+    if (btn) btn.disabled = true;
+
+    try {
+      const keySnap = await getDocs(query(
+        collection(db, COL_KEYS),
+        where("productId", "==", productId),
+        where("used", "==", false),
+        limit(Math.max(safeQty + 15, 30))
+      ));
+
+      const usableDocs = [];
+      keySnap.forEach(function (d) {
+        const data = d.data() || {};
+        if (!isExpiredKey(data)) usableDocs.push(d);
+      });
+
+      if (usableDocs.length < safeQty) {
+        showBox(feedbackId, `Kho "${productName}" hiện chỉ còn ${usableDocs.length} key hợp lệ.`, true);
         return;
       }
 
+      const chosenDocs = usableDocs.slice(0, safeQty);
+      const buyerName = getCleanUsername(currentDisplayName, currentUser.email || "");
       const boughtKeys = [];
-      await runTransaction(db, async (tx) => {
+
+      await runTransaction(db, async function (tx) {
         const userRef = doc(db, COL_USERS, currentUser.uid);
-        const userSnap = await tx.get(userRef);
-        if (!userSnap.exists()) throw new Error("Không tìm thấy hồ sơ người dùng.");
-        const uData = userSnap.data() || {};
-        const bal = Number(uData.balance || 0);
-        if (bal < totalCost) throw new Error("Số dư không đủ để thanh toán.");
+        const uSnap = await tx.get(userRef);
+        if (!uSnap.exists()) throw new Error("Không tìm thấy hồ sơ người dùng.");
+        const bal = Number(uSnap.data().balance || 0);
+        if (bal < totalCost) throw new Error("Số dư không đủ (cần " + fmtMoney(totalCost) + ").");
 
-        for (const kDoc of validDocs) {
-          const kSnap = await tx.get(kDoc.ref);
-          if (!kSnap.exists()) throw new Error("Key đã được mua bởi người khác, vui lòng thử lại.");
+        for (const kDoc of chosenDocs) {
+          const kRef = doc(db, COL_KEYS, kDoc.id);
+          const kSnap = await tx.get(kRef);
+          if (!kSnap.exists()) throw new Error("Một key trong kho đã bị xóa.");
           const kData = kSnap.data() || {};
-          if (kData.used === true || isExpiredKey(kData)) throw new Error("Key vừa hết hạn hoặc đã bán, vui lòng thử lại.");
-          boughtKeys.push(String(kData.key || kData.code || kDoc.id).trim());
-        }
-
-        for (const kDoc of validDocs) {
-          tx.update(kDoc.ref, {
+          if (kData.used === true || isExpiredKey(kData)) {
+            throw new Error("Key vừa được người khác mua hoặc hết hạn, vui lòng thử lại.");
+          }
+          boughtKeys.push(String(kData.key || kData.code || ""));
+          tx.update(kRef, {
             used: true,
             buyerUid: currentUser.uid,
-            buyerName: getCleanUsername(currentDisplayName, currentUser.email),
+            buyerName: buyerName,
             usedAt: serverTimestamp()
           });
         }
 
         tx.update(userRef, {
           balance: bal - totalCost,
-          totalSpent: Number(uData.totalSpent || 0) + totalCost,
-          totalKeys: Number(uData.totalKeys || 0) + cleanQty
+          totalSpent: Number(uSnap.data().totalSpent || 0) + totalCost,
+          totalKeys: Number(uSnap.data().totalKeys || 0) + safeQty
         });
       });
 
-      const formattedKeys = formatKeysOnePerLine(boughtKeys.join("\n"));
-      await Promise.all([
-        addDoc(collection(db, COL_ORDERS), {
-          buyerUid: currentUser.uid,
-          buyerName: getCleanUsername(currentDisplayName, currentUser.email),
-          productId,
-          productName,
-          quantity: cleanQty,
-          totalPrice: totalCost,
-          keysText: formattedKeys,
-          createdAt: serverTimestamp()
-        }),
-        addDoc(collection(db, COL_BALANCE_LOGS), {
-          uid: currentUser.uid,
-          username: getCleanUsername(currentDisplayName, currentUser.email),
-          type: "purchase",
-          amount: -totalCost,
-          note: `Mua ${cleanQty} key ${productName}`,
-          createdAt: serverTimestamp()
-        }),
-        recordEarnedRevenue(totalCost)
-      ]);
+      const keysText = boughtKeys.filter(Boolean).join("\n");
+      await addDoc(collection(db, COL_ORDERS), {
+        uid: currentUser.uid,
+        buyerName: buyerName,
+        productId: productId,
+        productName: productName,
+        quantity: safeQty,
+        totalPrice: totalCost,
+        keys: boughtKeys,
+        keyText: keysText,
+        createdAt: serverTimestamp()
+      });
 
+      await addDoc(collection(db, COL_BALANCE_LOGS), {
+        uid: currentUser.uid,
+        username: buyerName,
+        type: logType,
+        amount: -totalCost,
+        note: `Mua ${safeQty} key ${productName}`,
+        createdAt: serverTimestamp()
+      });
+
+      await recordEarnedRevenue(totalCost);
+      sessionCache.stockAt = 0;
       sessionCache.orders.at = 0;
       sessionCache.history.at = 0;
       sessionCache.leaderboard.at = 0;
 
-      await refreshCurrentUserProfile();
+      await refreshCurrentUserProfile(currentUser);
       await loadProductsAndStock(true);
-      openKeyModal(productName, formattedKeys, new Date().toLocaleString("vi-VN"));
+      openKeyModal(`${productName} (x${safeQty})`, keysText, new Date().toLocaleString("vi-VN"));
     } catch (err) {
-      showBox(feedbackId, "Lỗi mua key: " + (err.message || err), true);
+      showBox(feedbackId, "Lỗi mua key: " + (err && err.message ? err.message : err), true);
     } finally {
       isPurchasing = false;
+      if (btn) btn.disabled = false;
     }
   }
 
   window.buySelectedProduct = async function () {
-    const pkg = productsCache.find(p => p.id === selectedProductId);
-    if (!pkg) { showBox("buyPkgFeedback", "Vui lòng chọn gói key trước.", true); return; }
-    const qty = Math.max(1, parseInt(document.getElementById("selectedPkgQtyInput").value, 10) || 1);
-    await executeKeyPurchase({
-      productId: pkg.id,
-      productName: pkg.name,
-      unitPrice: Number(pkg.price || 0),
-      qty,
-      feedbackId: "buyPkgFeedback"
+    const prod = productsCache.find(function (p) { return p.id === selectedProductId; });
+    if (!prod) return showBox("buyPkgFeedback", "Vui lòng chọn một gói key.", true);
+    const qty = Math.max(1, parseInt(document.getElementById("selectedPkgQtyInput").value || "1", 10) || 1);
+    await processKeyPurchase({
+      productId: prod.id,
+      productName: prod.name,
+      unitPrice: prod.price,
+      qty: qty,
+      logType: "buy_key",
+      feedbackId: "buyPkgFeedback",
+      btnId: "buySelectedPkgBtn"
     });
   };
 
   window.buyCtvKeys = async function () {
     hideBox("ctvBuyFeedback");
-    if (!requireLoginAction("ctvBuyFeedback", "Vui lòng đăng nhập để mua key CTV.")) return;
-    if (!canBuyCtv()) { showBox("ctvBuyFeedback", "Tài khoản của bạn chưa được cấp quyền CTV.", true); return; }
-    const qty = Math.max(1, parseInt(document.getElementById("ctvQtyInput").value, 10) || 0);
-    if (qty < 1) { showBox("ctvBuyFeedback", "Nhập số lượng key CTV lớn hơn 0.", true); return; }
-    await executeKeyPurchase({
+    if (!currentUser) return showBox("ctvBuyFeedback", "Vui lòng đăng nhập tài khoản CTV.", true);
+    if (!currentIsCtv && !isAdmin()) {
+      return showBox("ctvBuyFeedback", "Chỉ tài khoản CTV mới được mua key CTV 500đ.", true);
+    }
+    const qty = Math.max(1, parseInt(document.getElementById("ctvQtyInput").value || "0", 10) || 0);
+    if (!qty) return showBox("ctvBuyFeedback", "Vui lòng nhập số lượng key CTV muốn mua.", true);
+    await processKeyPurchase({
       productId: CTV_PRODUCT_ID,
-      productName: "Key CTV (500đ/key)",
+      productName: "Key CTV (500đ)",
       unitPrice: CTV_UNIT_PRICE,
-      qty,
-      feedbackId: "ctvBuyFeedback"
+      qty: qty,
+      logType: "buy_ctv_key",
+      feedbackId: "ctvBuyFeedback",
+      btnId: "buyCtvBtn"
     });
   };
 
@@ -1139,29 +1184,30 @@
     }
     box.textContent = "Đang tải danh sách key...";
     try {
-      const snap = await getDocs(query(collection(db, COL_ORDERS), where("buyerUid", "==", currentUser.uid), limit(40)));
+      const snap = await getDocs(query(collection(db, COL_ORDERS), where("uid", "==", currentUser.uid), limit(50)));
       const rows = [];
       snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
       rows.sort((a, b) => getCreatedAtMs(b) - getCreatedAtMs(a));
 
       if (!rows.length) {
-        const emptyHtml = `<div style="color:#94a3b8; font-size:13px;">Bạn chưa mua đơn key nào.</div>`;
+        const emptyHtml = `<div style="color:#94a3b8; font-size:13px;">Bạn chưa mua key nào.</div>`;
         sessionCache.orders = { at: Date.now(), uid: currentUser.uid, html: emptyHtml };
         box.innerHTML = emptyHtml;
         return;
       }
 
       const html = rows.map(o => {
-        const cleanKey = formatKeysOnePerLine(o.keysText || "");
+        const rawKeys = o.keyText || (Array.isArray(o.keys) ? o.keys.join("\n") : "");
+        const cleanKey = formatKeysOnePerLine(rawKeys);
         const encoded = encodeURIComponent(cleanKey);
         return `
           <div class="item">
             <div style="display:flex; justify-content:space-between; gap:8px; font-weight:700;">
-              <span>${o.productName || "Gói Key"} (x${o.quantity || 1})</span>
+              <span>${escapeHtml(o.productName || "Gói Key")} (x${Number(o.quantity || 1)})</span>
               <span class="c-yellow">${fmtMoney(o.totalPrice || 0)}</span>
             </div>
             <div style="font-size:12px; color:#94a3b8; margin-top:2px;">${fmtDate(o.createdAt)}</div>
-            <div class="key-box">${cleanKey}</div>
+            <div class="key-box">${escapeHtml(cleanKey)}</div>
             <button class="green" style="margin-top:8px;" onclick="copyOrderKey('${encoded}')">📋 Copy Key</button>
           </div>
         `;
@@ -1202,7 +1248,7 @@
         return `
           <div class="item">
             <div style="display:flex; justify-content:space-between; gap:8px; font-weight:700;">
-              <span>${r.note || r.type || "Biến động số dư"}</span>
+              <span>${escapeHtml(r.note || r.type || "Biến động số dư")}</span>
               <span class="${colorClass}">${sign}${fmtMoney(amt)}</span>
             </div>
             <div style="font-size:12px; color:#94a3b8; margin-top:3px;">${fmtDate(r.createdAt)}</div>
@@ -1247,7 +1293,7 @@
         <div class="rank-row">
           <div>
             <span class="c-yellow" style="font-weight:800; margin-right:6px;">#${idx + 1}</span>
-            <span class="rank-buyer">${u.name}</span>
+            <span class="rank-buyer">${escapeHtml(u.name)}</span>
             <div style="font-size:11.5px; color:#94a3b8;">Đã mua ${u.keys} key</div>
           </div>
           <div class="c-green" style="font-weight:800;">${fmtMoney(u.spent)}</div>
@@ -1303,8 +1349,8 @@
         if (data.isCtv && !ctvs.includes(name)) ctvs.push(name);
       });
 
-      const aHtml = admins.length ? admins.map(n => `<span class="role-badge" style="margin-right:4px;">${n}</span>`).join("") : "Không có";
-      const cHtml = ctvs.length ? ctvs.map(n => `<span class="ctv-badge" style="margin-right:4px;">${n}</span>`).join("") : "Chưa có CTV nào";
+      const aHtml = admins.length ? admins.map(n => `<span class="role-badge" style="margin-right:4px;">${escapeHtml(n)}</span>`).join("") : "Không có";
+      const cHtml = ctvs.length ? ctvs.map(n => `<span class="ctv-badge" style="margin-right:4px;">${escapeHtml(n)}</span>`).join("") : "Chưa có CTV nào";
 
       sessionCache.roles = { at: Date.now(), adminHtml: aHtml, ctvHtml: cHtml };
       if (adminBox) adminBox.innerHTML = aHtml;
@@ -1361,12 +1407,10 @@
         amount: amt,
         note: `Admin cộng ${fmtMoney(amt)}`,
         createdAt: serverTimestamp()
-      }),
-      amt > 0 ? recordEarnedRevenue(amt) : Promise.resolve()
+      })
     ]);
 
     await refreshCurrentUserProfile();
-    await refreshRevenueStats(true);
     showBox("adminBalFeedback", `Đã cộng ${fmtMoney(amt)} cho ${getCleanUsername(uData.username, uData.email)}. Số dư mới: ${fmtMoney(nextBal)}.`, false);
   };
 
@@ -1402,7 +1446,6 @@
     document.getElementById("prodPrice").value = "";
     sessionCache.productsAt = 0;
     await loadProductsAndStock(true);
-    populateProductSelect();
     showBox("adminProdFeedback", `Đã tạo gói "${name}" (${fmtMoney(price)}).`, false);
   };
 
@@ -1410,9 +1453,9 @@
     const sel = document.getElementById("keyProdSelect");
     if (!sel) return;
     const prev = sel.value;
-    sel.innerHTML = productsCache.map(p => `<option value="${p.id}">${p.name} (${fmtMoney(p.price)})</option>`).join("");
+    sel.innerHTML = productsCache.map(p => `<option value="${p.id}">${escapeHtml(p.name)} (${fmtMoney(p.price)})</option>`).join("");
     if (prev && productsCache.some(p => p.id === prev)) sel.value = prev;
-    loadAdminKeys();
+    if (isAdmin()) loadAdminKeys();
   }
 
   window.deleteCurrentSelectedProduct = async function () {
@@ -1423,7 +1466,6 @@
     await deleteDoc(doc(db, COL_PRODUCTS, prodId));
     sessionCache.productsAt = 0;
     await loadProductsAndStock(true);
-    populateProductSelect();
     showBox("adminProdFeedback", "Đã xóa gói key.", false);
   };
 
@@ -1477,7 +1519,7 @@
           <div class="key-left">
             <input type="checkbox" class="key-check" data-group="${groupName}" data-id="${k.id}" />
             <div>
-              <div class="key-code">${k.key || k.code || k.id}</div>
+              <div class="key-code">${escapeHtml(k.key || k.code || k.id)}</div>
               <div class="key-age">Nhập ${daysAgo} ngày trước</div>
             </div>
           </div>
@@ -1567,7 +1609,7 @@
   if (auth) {
     onAuthStateChanged(auth, async function (user) {
       currentUser = user || null;
-      await refreshCurrentUserProfile();
+      await refreshCurrentUserProfile(user);
       await loadProductsAndStock(false);
     });
   }
