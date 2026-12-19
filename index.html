@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-  <title>HỒNG NAM KEY - Hệ Thống Key Tự Động</title>
+  <title>hệ thống hongnamdz</title>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
     body { margin: 0; background: #090b10; color: #f8fafc; padding: 12px; }
@@ -70,7 +70,9 @@
     .modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.85); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 9999; }
     .modal-card { width: 100%; max-width: 460px; background: #131722; border: 1px solid #38bdf8; border-radius: 14px; padding: 16px; }
     .modal-key-box { background: #06080d; border: 1px dashed #4ade80; border-radius: 10px; padding: 12px; color: #4ade80; font-family: monospace; font-size: 13.5px; font-weight: 700; word-break: break-all; white-space: pre-line; max-height: 230px; overflow-y: auto; margin: 10px 0; }
-    .rank-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px; border-bottom: 1px solid #22283a; font-size: 13.5px; }
+    .rank-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px; border-bottom: 1px solid #22283a; font-size: 13.5px; }
+    .rank-meta { font-size: 11.5px; color: #94a3b8; margin-top: 3px; }
+    .top-banner { font-size: 12px; color: #38bdf8; font-weight: 700; margin-bottom: 8px; padding: 8px 10px; border-radius: 9px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); }
     .toast-box { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #14532d; color: #dcfce7; border: 1px solid #22c55e; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 700; z-index: 10000; display: none; }
   </style>
 </head>
@@ -80,11 +82,11 @@
 
   <div id="keyModalBackdrop" class="modal-backdrop">
     <div class="modal-card">
-      <div style="color:#4ade80; font-size:17px; font-weight:800;">🎉 Mua Key Thành Công!</div>
+      <div style="color:#4ade80; font-size:17px; font-weight:800;">Mua Key Thành Công</div>
       <div id="keyModalMeta" style="color:#94a3b8; font-size:12.5px; margin-top:4px;"></div>
       <div id="keyModalCode" class="modal-key-box"></div>
       <div style="display:flex; gap:8px;">
-        <button class="green" style="margin:0;" onclick="copyModalKey()">📋 Copy Key</button>
+        <button class="green" style="margin:0;" onclick="copyModalKey()">Copy Key</button>
         <button class="dark" style="margin:0;" onclick="closeKeyModal()">Đóng</button>
       </div>
     </div>
@@ -92,9 +94,9 @@
 
   <div id="napModalBackdrop" class="modal-backdrop">
     <div class="modal-card">
-      <div style="color:#f87171; font-size:17px; font-weight:800;">🚫 Thông báo nạp số dư</div>
+      <div style="color:#f87171; font-size:17px; font-weight:800;">Nạp Số Dư</div>
       <div style="color:#fecaca; font-size:13.5px; line-height:1.5; margin:10px 0;">
-        Vui lòng liên hệ <b style="color:#38bdf8;">hongnam</b> (Admin HỒNG NAM KEY) để nạp số dư.
+        Liên hệ <b style="color:#38bdf8;">hongnam</b> trên hệ thống hongnamdz để nạp số dư.
       </div>
       <button class="dark" style="margin:0;" onclick="closeNapModal()">Đóng</button>
     </div>
@@ -102,7 +104,7 @@
 
   <div id="passModalBackdrop" class="modal-backdrop">
     <div class="modal-card">
-      <div style="color:#38bdf8; font-size:17px; font-weight:800;">🔒 Đổi Mật Khẩu</div>
+      <div style="color:#38bdf8; font-size:17px; font-weight:800;">Đổi Mật Khẩu</div>
       <input id="oldPassInput" type="password" placeholder="Mật khẩu cũ..." />
       <input id="newPassInput" type="password" placeholder="Mật khẩu mới (tối thiểu 6 ký tự)..." />
       <div style="display:flex; gap:8px; margin-top:6px;">
@@ -116,7 +118,7 @@
   <div id="globalErrBox" class="err"></div>
 
   <div id="authBox" class="card">
-    <h2>⚡ HỒNG NAM KEY - Đăng nhập / Đăng ký</h2>
+    <h2>hệ thống hongnamdz</h2>
     <input id="emailInput" type="text" placeholder="Tên tài khoản (VD: hongnam) hoặc email..." />
     <input id="passInput" type="password" placeholder="Mật khẩu (ít nhất 6 ký tự)..." />
     <div style="display:flex; gap:8px;">
@@ -136,34 +138,34 @@
             <span id="profileRoleBadge" class="role-badge">Chưa đăng nhập</span>
             <span id="profileCtvBadge" class="ctv-badge" style="display:none;">CTV</span>
           </div>
-          <div id="profileEmailSub" class="profile-sub">Xem kho key • Đăng nhập để mua hoặc quản lý</div>
+          <div id="profileEmailSub" class="profile-sub">hệ thống hongnamdz</div>
         </div>
       </div>
       <div class="header-btns">
-        <button class="green" onclick="openNapModal()">💳 Nạp Tiền</button>
-        <button class="dark" onclick="openPassModal()">🔒 Đổi Mật Khẩu</button>
-        <button class="dark" onclick="logoutUser()">🚪 Đăng Xuất</button>
+        <button class="green" onclick="openNapModal()">Nạp Tiền</button>
+        <button class="dark" onclick="openPassModal()">Đổi Mật Khẩu</button>
+        <button class="dark" onclick="logoutUser()">Đăng Xuất</button>
       </div>
     </div>
 
     <div class="stats-grid">
-      <div class="stat-box"><div class="stat-label">💰 Số dư</div><div id="statBalance" class="stat-val c-green">0đ</div><button class="mini-nap-btn" onclick="openNapModal()">+ Nạp</button></div>
-      <div class="stat-box"><div class="stat-label">🛍️ Đã mua</div><div id="statTotalSpent" class="stat-val c-yellow">0đ</div></div>
-      <div class="stat-box"><div class="stat-label">🔑 Tổng key</div><div id="statTotalKeys" class="stat-val c-pink">0</div></div>
-      <div class="stat-box"><div class="stat-label">💳 Đã nạp</div><div id="statTotalDeposited" class="stat-val c-blue">0đ</div></div>
+      <div class="stat-box"><div class="stat-label">Số dư</div><div id="statBalance" class="stat-val c-green">0đ</div><button class="mini-nap-btn" onclick="openNapModal()">+ Nạp</button></div>
+      <div class="stat-box"><div class="stat-label">Đã mua</div><div id="statTotalSpent" class="stat-val c-yellow">0đ</div></div>
+      <div class="stat-box"><div class="stat-label">Tổng key</div><div id="statTotalKeys" class="stat-val c-pink">0</div></div>
+      <div class="stat-box"><div class="stat-label">Đã nạp</div><div id="statTotalDeposited" class="stat-val c-blue">0đ</div></div>
     </div>
 
     <div class="tabs-bar">
-      <button id="tabBtn_buy" class="tab-btn active" onclick="switchTab('buy')">⚡ Mua Key</button>
-      <button id="tabBtn_keys" class="tab-btn" onclick="switchTab('keys')">📋 Key Của Tôi</button>
-      <button id="tabBtn_history" class="tab-btn" onclick="switchTab('history')">🕒 Biến Động</button>
-      <button id="tabBtn_top" class="tab-btn" onclick="switchTab('top')">🏆 Đua Top</button>
+      <button id="tabBtn_buy" class="tab-btn active" onclick="switchTab('buy')">Mua Key</button>
+      <button id="tabBtn_keys" class="tab-btn" onclick="switchTab('keys')">Key Của Tôi</button>
+      <button id="tabBtn_history" class="tab-btn" onclick="switchTab('history')">Biến Động</button>
+      <button id="tabBtn_top" class="tab-btn" onclick="switchTab('top')">Đua Top</button>
       <button id="tabBtn_admin" class="tab-btn" style="display:none;" onclick="switchTab('admin')">Admin</button>
     </div>
 
     <div id="tabPanel_buy">
       <div class="card">
-        <h2>⚡ Mua Mã Key Tự Động</h2>
+        <h2>Mua Mã Key Tự Động</h2>
         <div id="pkgGridContainer" class="pkg-grid">Đang tải gói hàng...</div>
         <div class="qty-row">
           <button type="button" class="dark" onclick="stepSelectedPkgQty(-1)">-</button>
@@ -174,13 +176,13 @@
           <span style="color:#94a3b8;">Thanh toán: <b id="selectedPkgSummary" style="color:#f8fafc;">Chưa chọn gói</b></span>
           <b id="selectedPkgTotal" style="color:#38bdf8;">0đ</b>
         </div>
-        <button id="buySelectedPkgBtn" class="pink" onclick="buySelectedProduct()">⚡ Mua Key Ngay</button>
+        <button id="buySelectedPkgBtn" class="pink" onclick="buySelectedProduct()">Mua Key Ngay</button>
         <div id="buyPkgFeedback" class="err"></div>
       </div>
 
       <div class="card" style="border-color:#f59e0b;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <h2 style="margin:0; color:#fbbf24;">⭐ Key CTV (500đ/key)</h2>
+          <h2 style="margin:0; color:#fbbf24;">Key CTV (500đ/key)</h2>
           <span id="ctvStockBadge" style="font-size:12px; color:#fbbf24;">Kho CTV: 0 key</span>
         </div>
         <input id="ctvQtyInput" type="number" min="1" placeholder="Số lượng key CTV..." oninput="updateCtvCalc()" />
@@ -190,18 +192,25 @@
       </div>
     </div>
 
-    <div id="tabPanel_keys" style="display:none;"><div class="card"><h2>📋 Key Của Tôi</h2><div id="ordersList">Vui lòng đăng nhập.</div></div></div>
-    <div id="tabPanel_history" style="display:none;"><div class="card"><h2>🕒 Biến Động Số Dư</h2><div id="balanceHistoryList">Vui lòng đăng nhập.</div></div></div>
-    <div id="tabPanel_top" style="display:none;"><div class="card"><h2>🏆 Đua Top</h2><div id="leaderboardList">Đang tải...</div></div></div>
+    <div id="tabPanel_keys" style="display:none;"><div class="card"><h2>Key Của Tôi</h2><div id="ordersList">Vui lòng đăng nhập.</div></div></div>
+    <div id="tabPanel_history" style="display:none;"><div class="card"><h2>Biến Động Số Dư</h2><div id="balanceHistoryList">Vui lòng đăng nhập.</div></div></div>
+
+    <div id="tabPanel_top" style="display:none;">
+      <div class="card">
+        <h2>Đua Top</h2>
+        <div class="top-banner">Xem tiền đã nạp • 1 tuần reset 1 lần</div>
+        <div id="leaderboardList">Đang tải...</div>
+      </div>
+    </div>
 
     <div id="tabPanel_admin" style="display:none;">
       <div class="card">
-        <h2>Quản lý Admin (Gốc: hongnam)</h2>
+        <h2>Quản lý hệ thống hongnamdz (Gốc: hongnam)</h2>
         <div class="stats-grid">
-          <div class="stat-box"><div class="stat-label">📅 Tuần này</div><div id="statWeeklyEarned" class="stat-val c-blue">0đ</div><div id="weeklyCycleLabel" style="font-size:11px; color:#94a3b8;"></div></div>
-          <div class="stat-box"><div class="stat-label">♾️ Trọn đời</div><div id="statLifetimeEarned" class="stat-val c-purple">0đ</div></div>
+          <div class="stat-box"><div class="stat-label">Tuần này</div><div id="statWeeklyEarned" class="stat-val c-blue">0đ</div><div id="weeklyCycleLabel" style="font-size:11px; color:#94a3b8;"></div></div>
+          <div class="stat-box"><div class="stat-label">Trọn đời</div><div id="statLifetimeEarned" class="stat-val c-purple">0đ</div></div>
         </div>
-        <button class="dark" onclick="refreshRevenueStats(true)">🔄 Làm mới doanh thu</button>
+        <button class="dark" onclick="refreshRevenueStats(true)">Làm mới doanh thu</button>
 
         <div class="item">
           <h3>Phân quyền Admin / CTV</h3>
@@ -304,7 +313,7 @@
     });
     if (tab === "keys") window.loadUserOrders?.();
     if (tab === "history") window.loadBalanceHistory?.();
-    if (tab === "top") window.loadLeaderboard?.();
+    if (tab === "top") window.loadLeaderboard?.(true);
     if (tab === "admin") window.loadAdminDashboard?.();
   }
   window.addEventListener("error", ev => showGlobalError("Lỗi trang: " + (ev?.message || "")));
@@ -333,7 +342,6 @@
   const CTV_PRODUCT_ID = "hn_ctv_500";
   const CTV_UNIT_PRICE = 500;
   const KEY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-  const CACHE_TTL_MS = 30000;
 
   const COL_USERS = "hn_users", COL_PRODUCTS = "hn_products", COL_KEYS = "hn_keys", COL_ORDERS = "hn_orders", COL_BALANCE_LOGS = "hn_balance_logs", COL_STATS = "hn_stats";
 
@@ -389,9 +397,9 @@
   }
 
   function fmtDate(ts) {
-    if (!ts) return "Kho cũ";
+    if (!ts) return "Chưa có";
     const d = typeof ts.toDate === "function" ? ts.toDate() : new Date(ts);
-    return isNaN(d.getTime()) ? "Kho cũ" : d.toLocaleString("vi-VN");
+    return isNaN(d.getTime()) ? "Chưa có" : d.toLocaleString("vi-VN");
   }
 
   function getWeekInfo(dateObj = new Date()) {
@@ -416,7 +424,7 @@
     const admBtn = document.getElementById("tabBtn_admin");
     if (!currentUser) {
       roleEl.textContent = "Chưa đăng nhập"; ctvEl.style.display = "none";
-      subEl.textContent = "Xem kho key • Đăng nhập để mua hoặc quản lý"; admBtn.style.display = "none";
+      subEl.textContent = "hệ thống hongnamdz"; admBtn.style.display = "none";
     } else {
       roleEl.textContent = isRootAdmin() ? "Chủ hệ thống (Admin)" : (currentIsAdmin ? "Admin" : "Thành viên");
       ctvEl.style.display = currentIsCtv ? "inline-block" : "none";
@@ -436,7 +444,7 @@
     const cleanName = getCleanUsername(preferredName || (snap.exists() ? snap.data().username : ""), user.email);
     const rootFlag = String(user.email || "").toLowerCase() === ROOT_ADMIN_EMAIL;
     if (!snap.exists()) {
-      await setDoc(ref, { uid: user.uid, username: cleanName, email: String(user.email || "").toLowerCase(), balance: 0, totalSpent: 0, totalKeys: 0, totalDeposited: 0, isAdmin: rootFlag, isCtv: false, createdAt: serverTimestamp() });
+      await setDoc(ref, { uid: user.uid, username: cleanName, email: String(user.email || "").toLowerCase(), balance: 0, totalSpent: 0, totalKeys: 0, totalDeposited: 0, weeklyDeposited: 0, topupWeekCode: "", lastDepositAt: null, isAdmin: rootFlag, isCtv: false, createdAt: serverTimestamp() });
     } else if (rootFlag && !snap.data().isAdmin) {
       await updateDoc(ref, { isAdmin: true, username: cleanName });
     }
@@ -526,7 +534,7 @@
 
   window.canOpenAdminTab = () => { if (!isAdmin()) { showToastGlobal("Chỉ Admin mới mở được."); return false; } return true; };
 
-  async function loadProductsAndStock(force = false) {
+  async function loadProductsAndStock() {
     if (!db) return;
     const prodSnap = await getDocs(collection(db, COL_PRODUCTS));
     productsCache = prodSnap.docs.map(d => ({ id: d.id, name: String(d.data()?.name || "Gói key"), price: Number(d.data()?.price || 0) })).sort((a, b) => a.price - b.price);
@@ -543,9 +551,7 @@
       });
       stockCounts = nextCounts;
       ctvStockCount = nextCtv;
-    } catch (e) {
-      // Nếu rules chặn đọc hn_keys khi chưa đăng nhập thì vẫn hiện gói
-    }
+    } catch (e) {}
 
     renderPkgGrid();
     document.getElementById("ctvStockBadge").textContent = `Kho CTV: ${ctvStockCount} key`;
@@ -590,7 +596,7 @@
     isPurchasing = true;
     const btn = document.getElementById(btnId); if (btn) btn.disabled = true;
     try {
-      await loadProductsAndStock(true);
+      await loadProductsAndStock();
       const usable = allKeysCache.filter(k => !k.used && k.key && k.productId === productId && !isKeyExpiredSafe(k));
       if (usable.length < safeQty) return showBox(feedbackId, `Kho "${productName}" chỉ còn ${usable.length} key hợp lệ.`, true);
       const chosen = usable.slice(0, safeQty);
@@ -621,7 +627,7 @@
         recordEarnedRevenue(totalCost)
       ]);
       await refreshCurrentUserProfile(currentUser);
-      await loadProductsAndStock(true);
+      await loadProductsAndStock();
       openKeyModal(`${productName} (x${safeQty})`, keysText, new Date().toLocaleString("vi-VN"));
     } catch (e) { showBox(feedbackId, "Lỗi mua key: " + (e?.message || e), true); }
     finally { isPurchasing = false; if (btn) btn.disabled = false; }
@@ -647,7 +653,7 @@
     const rows = snap.docs.map(d => d.data()).sort((a, b) => (getCreatedAtMs(b) || 0) - (getCreatedAtMs(a) || 0));
     box.innerHTML = rows.length ? rows.map(o => {
       const clean = formatKeysOnePerLine(o.keyText || (o.keys || []).join("\n"));
-      return `<div class="item"><div style="display:flex;justify-content:space-between;font-weight:700;"><span>${escapeHtml(o.productName)} (x${Number(o.quantity || 1)})</span><span class="c-yellow">${fmtMoney(o.totalPrice)}</span></div><div class="key-box">${escapeHtml(clean)}</div><button class="green" onclick="copyOrderKey('${encodeURIComponent(clean)}')">📋 Copy Key</button></div>`;
+      return `<div class="item"><div style="display:flex;justify-content:space-between;font-weight:700;"><span>${escapeHtml(o.productName)} (x${Number(o.quantity || 1)})</span><span class="c-yellow">${fmtMoney(o.totalPrice)}</span></div><div class="key-box">${escapeHtml(clean)}</div><button class="green" onclick="copyOrderKey('${encodeURIComponent(clean)}')">Copy Key</button></div>`;
     }).join("") : "Chưa có key.";
   };
 
@@ -661,9 +667,50 @@
 
   window.loadLeaderboard = async () => {
     const box = document.getElementById("leaderboardList");
-    const snap = await getDocs(query(collection(db, COL_USERS), limit(50)));
-    const top = snap.docs.map(d => d.data()).sort((a, b) => Number(b.totalSpent || 0) - Number(a.totalSpent || 0)).slice(0, 10);
-    box.innerHTML = top.length ? top.map((u, i) => `<div class="rank-row"><span>#${i + 1} ${escapeHtml(getCleanUsername(u.username, u.email))}</span><b class="c-green">${fmtMoney(u.totalSpent)}</b></div>`).join("") : "Chưa có dữ liệu.";
+    if (!db) return;
+    const wk = getWeekInfo();
+    box.textContent = "Đang tải bảng xếp hạng...";
+    try {
+      const snap = await getDocs(query(collection(db, COL_USERS), limit(100)));
+      const users = snap.docs.map(d => {
+        const u = d.data() || {};
+        const weekCode = String(u.topupWeekCode || "");
+        const weeklyDep = weekCode === wk.weekCode ? Number(u.weeklyDeposited || 0) : 0;
+        const totalDep = Number(u.totalDeposited || 0);
+        const lastDepositTs = u.lastDepositAt || u.lastTopupAt || null;
+        return {
+          name: getCleanUsername(u.username, u.email),
+          weeklyDep,
+          totalDep,
+          spent: Number(u.totalSpent || 0),
+          keys: Number(u.totalKeys || 0),
+          lastDepositTs
+        };
+      });
+      users.sort((a, b) => (b.weeklyDep || b.totalDep || b.spent) - (a.weeklyDep || a.totalDep || a.spent));
+      const top10 = users.slice(0, 10);
+      if (!top10.length) { box.textContent = "Chưa có dữ liệu xếp hạng."; return; }
+      const metaHead = `<div style="font-size:12px;color:#94a3b8;margin-bottom:6px;">Chu kỳ: <b style="color:#f8fafc;">${escapeHtml(wk.label)}</b></div>`;
+      box.innerHTML = metaHead + top10.map((u, i) => {
+        const activeDep = u.weeklyDep > 0 ? u.weeklyDep : u.totalDep;
+        const depTime = u.lastDepositTs ? fmtDate(u.lastDepositTs) : "Chưa có lịch sử nạp";
+        return `
+          <div class="rank-row">
+            <div>
+              <span class="c-yellow" style="font-weight:800;margin-right:6px;">#${i + 1}</span>
+              <span class="rank-buyer">${escapeHtml(u.name)}</span>
+              <div class="rank-meta">Đã mua ${u.keys} key • TG nạp: ${escapeHtml(depTime)}</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="c-green" style="font-weight:800;">Đã nạp: ${fmtMoney(activeDep)}</div>
+              <div class="rank-meta">Tổng nạp: ${fmtMoney(u.totalDep)}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    } catch (e) {
+      box.textContent = "Lỗi tải bảng xếp hạng: " + (e?.message || e);
+    }
   };
 
   window.refreshRevenueStats = async () => {
@@ -699,10 +746,26 @@
     const t = await resolveUserDocByInput(document.getElementById("targetUserInput").value);
     const amt = parseInt(document.getElementById("addAmountInput").value, 10);
     if (!t || !amt) return showBox("adminBalFeedback", "Nhập user và số tiền.", true);
+    const wk = getWeekInfo();
     let nextBal = 0;
-    await runTransaction(db, async tx => { const s = await tx.get(t.ref); const u = s.data() || {}; nextBal = Number(u.balance || 0) + amt; tx.update(t.ref, { balance: nextBal, totalDeposited: amt > 0 ? Number(u.totalDeposited || 0) + amt : Number(u.totalDeposited || 0) }); });
+    await runTransaction(db, async tx => {
+      const s = await tx.get(t.ref);
+      const u = s.data() || {};
+      nextBal = Number(u.balance || 0) + amt;
+      const prevWeek = String(u.topupWeekCode || "");
+      const prevWeekly = prevWeek === wk.weekCode ? Number(u.weeklyDeposited || 0) : 0;
+      const nextWeekly = amt > 0 ? prevWeekly + amt : prevWeekly;
+      tx.update(t.ref, {
+        balance: nextBal,
+        totalDeposited: amt > 0 ? Number(u.totalDeposited || 0) + amt : Number(u.totalDeposited || 0),
+        weeklyDeposited: nextWeekly,
+        topupWeekCode: wk.weekCode,
+        lastDepositAt: amt > 0 ? serverTimestamp() : (u.lastDepositAt || null)
+      });
+    });
     await addDoc(collection(db, COL_BALANCE_LOGS), { uid: t.id, username: getCleanUsername(t.data()?.username, t.data()?.email), type: "admin_add", amount: amt, note: `Admin cộng ${fmtMoney(amt)}`, createdAt: serverTimestamp() });
-    await refreshCurrentUserProfile(); showBox("adminBalFeedback", `Số dư mới: ${fmtMoney(nextBal)}.`, false);
+    await refreshCurrentUserProfile();
+    showBox("adminBalFeedback", `Số dư mới: ${fmtMoney(nextBal)}.`, false);
   };
   window.adminResetBalance = async () => { const t = await resolveUserDocByInput(document.getElementById("targetUserInput").value); if (!t) return; await updateDoc(t.ref, { balance: 0 }); await refreshCurrentUserProfile(); showBox("adminBalFeedback", "Đã về 0đ.", false); };
   window.adminDeleteUser = async () => { const t = await resolveUserDocByInput(document.getElementById("targetUserInput").value); if (!t) return; await deleteDoc(t.ref); await refreshRoleLists(); showBox("adminBalFeedback", "Đã xóa hồ sơ.", false); };
@@ -713,7 +776,7 @@
     if (!name || isNaN(price) || price < 0) return showBox("adminProdFeedback", "Nhập tên và giá.", true);
     await addDoc(collection(db, COL_PRODUCTS), { name, price, createdAt: serverTimestamp() });
     document.getElementById("prodName").value = ""; document.getElementById("prodPrice").value = "";
-    await loadProductsAndStock(true); showBox("adminProdFeedback", "Đã thêm gói.", false);
+    await loadProductsAndStock(); showBox("adminProdFeedback", "Đã thêm gói.", false);
   };
   function populateProductSelect() {
     const sel = document.getElementById("keyProdSelect"); if (!sel) return;
@@ -722,7 +785,7 @@
     if (prev && productsCache.some(p => p.id === prev)) sel.value = prev;
     if (isAdmin()) loadAdminKeys();
   }
-  window.deleteCurrentSelectedProduct = async () => { const pid = document.getElementById("keyProdSelect").value; if (!pid || !isAdmin()) return; await deleteDoc(doc(db, COL_PRODUCTS, pid)); await loadProductsAndStock(true); };
+  window.deleteCurrentSelectedProduct = async () => { const pid = document.getElementById("keyProdSelect").value; if (!pid || !isAdmin()) return; await deleteDoc(doc(db, COL_PRODUCTS, pid)); await loadProductsAndStock(); };
 
   async function importKeysToProduct(prodId, rawText, fbId) {
     if (!isAdmin()) return;
@@ -730,7 +793,7 @@
     if (!lines.length) return showBox(fbId, "Chưa có key.", true);
     const batch = writeBatch(db);
     lines.slice(0, 200).forEach(code => batch.set(doc(collection(db, COL_KEYS)), { productId: prodId, key: code, used: false, createdAt: serverTimestamp() }));
-    await batch.commit(); await loadProductsAndStock(true); showBox(fbId, `Đã nhập ${Math.min(lines.length, 200)} key.`, false);
+    await batch.commit(); await loadProductsAndStock(); showBox(fbId, `Đã nhập ${Math.min(lines.length, 200)} key.`, false);
   }
   window.importKeys = async () => { const pid = document.getElementById("keyProdSelect").value; if (!pid) return; await importKeysToProduct(pid, document.getElementById("keysTextarea").value, "adminImportFeedback"); document.getElementById("keysTextarea").value = ""; await loadAdminKeys(); };
   window.importCtvKeys = async () => { await importKeysToProduct(CTV_PRODUCT_ID, document.getElementById("ctvKeysTextarea").value, "adminCtvStockFeedback"); document.getElementById("ctvKeysTextarea").value = ""; await loadCtvAdminKeys(); };
@@ -739,7 +802,7 @@
     const box = document.getElementById(containerId);
     box.innerHTML = list.length ? list.map(k => `<div class="key-row"><div class="key-left"><input type="checkbox" class="key-check ${group}-check" data-id="${k.id}" /><span class="key-code">${escapeHtml(k.key)}</span></div><span class="key-age">${fmtDate(k.createdAt)}</span></div>`).join("") : "<div style='color:#94a3b8;font-size:12.5px;'>Không có key chưa bán.</div>";
   }
-  window.loadAdminKeys = async () => { if (!isAdmin()) return; const pid = document.getElementById("keyProdSelect").value; await loadProductsAndStock(true); adminKeysCache = allKeysCache.filter(k => !k.used && k.key && k.productId === pid); filterAdminKeys(); };
+  window.loadAdminKeys = async () => { if (!isAdmin()) return; const pid = document.getElementById("keyProdSelect").value; await loadProductsAndStock(); adminKeysCache = allKeysCache.filter(k => !k.used && k.key && k.productId === pid); filterAdminKeys(); };
   window.filterAdminKeys = () => { const q = (document.getElementById("pkgSearchInput").value || "").trim().toLowerCase(); renderKeyRows("adminKeysList", q ? adminKeysCache.filter(k => k.key.toLowerCase().includes(q)) : adminKeysCache, "pkg"); };
   async function loadCtvAdminKeys() { if (!isAdmin()) return; ctvAdminKeysCache = allKeysCache.filter(k => !k.used && k.key && k.productId === CTV_PRODUCT_ID); filterCtvAdminKeys(); }
   window.filterCtvAdminKeys = () => { const q = (document.getElementById("ctvSearchInput").value || "").trim().toLowerCase(); renderKeyRows("adminCtvKeysList", q ? ctvAdminKeysCache.filter(k => k.key.toLowerCase().includes(q)) : ctvAdminKeysCache, "ctv"); };
@@ -749,17 +812,20 @@
     const ids = Array.from(document.querySelectorAll(`.${cls}-check:checked`)).map(cb => cb.dataset.id).filter(Boolean);
     if (!ids.length) return showBox(fbId, "Chọn ít nhất 1 key.", true);
     const batch = writeBatch(db); ids.slice(0, 200).forEach(id => batch.delete(doc(db, COL_KEYS, id)));
-    await batch.commit(); await loadProductsAndStock(true); await reloadFn(); showBox(fbId, `Đã xóa ${Math.min(ids.length, 200)} key.`, false);
+    await batch.commit(); await loadProductsAndStock(); await reloadFn(); showBox(fbId, `Đã xóa ${Math.min(ids.length, 200)} key.`, false);
   }
   window.deleteSelectedKeys = () => deleteChecked("pkg", "adminPkgKeysFeedback", loadAdminKeys);
   window.deleteSelectedCtvKeys = () => deleteChecked("ctv", "adminCtvStockFeedback", loadCtvAdminKeys);
 
-  window.loadAdminDashboard = async () => { if (!isAdmin()) return; await loadProductsAndStock(true); await Promise.all([refreshRevenueStats(), refreshRoleLists(), loadAdminKeys(), loadCtvAdminKeys()]); };
+  window.loadAdminDashboard = async () => { if (!isAdmin()) return; await loadProductsAndStock(); await Promise.all([refreshRevenueStats(), refreshRoleLists(), loadAdminKeys(), loadCtvAdminKeys()]); };
 
   if (auth) {
     onAuthStateChanged(auth, async user => {
-      try { await refreshCurrentUserProfile(user || null); await loadProductsAndStock(true); }
-      catch (e) { showGlobalError("Lỗi đồng bộ phiên: " + (e?.message || e)); }
+      currentUser = user || null;
+      try { await refreshCurrentUserProfile(user); }
+      catch (e) { showGlobalError("Lỗi hồ sơ [hn_users]: " + (e?.code || "") + " - " + (e?.message || e)); }
+      try { await loadProductsAndStock(); }
+      catch (e) { showGlobalError("Lỗi kho [hn_products/hn_keys]: " + (e?.code || "") + " - " + (e?.message || e)); }
     });
   }
 </script>
