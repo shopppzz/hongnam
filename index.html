@@ -96,7 +96,7 @@
     <div class="modal-card">
       <div style="color:#f87171; font-size:17px; font-weight:800;">Nạp Số Dư</div>
       <div style="color:#fecaca; font-size:13.5px; line-height:1.5; margin:10px 0;">
-        Liên hệ <b style="color:#38bdf8;">hongnam</b> trên hệ thống hongnamdz để nạp số dư.
+        Liên hệ <b style="color:#38bdf8;">hongnamdz</b> trên hệ thống hongnamdz để nạp số dư.
       </div>
       <button class="dark" style="margin:0;" onclick="closeNapModal()">Đóng</button>
     </div>
@@ -119,7 +119,7 @@
 
   <div id="authBox" class="card">
     <h2>hệ thống hongnamdz</h2>
-    <input id="emailInput" type="text" placeholder="Tên tài khoản (VD: hongnam) hoặc email..." />
+    <input id="emailInput" type="text" placeholder="Tên tài khoản (VD: hongnamdz) hoặc email..." />
     <input id="passInput" type="password" placeholder="Mật khẩu (ít nhất 6 ký tự)..." />
     <div style="display:flex; gap:8px;">
       <button id="loginBtn" onclick="loginUser()">Đăng nhập</button>
@@ -205,7 +205,7 @@
 
     <div id="tabPanel_admin" style="display:none;">
       <div class="card">
-        <h2>Quản lý hệ thống hongnamdz (Gốc: hongnam)</h2>
+        <h2>Quản lý hệ thống hongnamdz (Gốc: hongnam, hongnamdz)</h2>
         <div class="stats-grid">
           <div class="stat-box"><div class="stat-label">Tuần này</div><div id="statWeeklyEarned" class="stat-val c-blue">0đ</div><div id="weeklyCycleLabel" style="font-size:11px; color:#94a3b8;"></div></div>
           <div class="stat-box"><div class="stat-label">Trọn đời</div><div id="statLifetimeEarned" class="stat-val c-purple">0đ</div></div>
@@ -313,7 +313,7 @@
     });
     if (tab === "keys") window.loadUserOrders?.();
     if (tab === "history") window.loadBalanceHistory?.();
-    if (tab === "top") window.loadLeaderboard?.(true);
+    if (tab === "top") window.loadLeaderboard?.();
     if (tab === "admin") window.loadAdminDashboard?.();
   }
   window.addEventListener("error", ev => showGlobalError("Lỗi trang: " + (ev?.message || "")));
@@ -336,9 +336,9 @@
     measurementId: "G-958S8WMEC7"
   };
 
-  const ROOT_ADMIN_USERNAME = "hongnam";
+  const ROOT_ADMIN_USERNAMES = ["hongnam", "hongnamdz"];
   const INTERNAL_DOMAIN = "hongnam.key";
-  const ROOT_ADMIN_EMAIL = `${ROOT_ADMIN_USERNAME}@${INTERNAL_DOMAIN}`;
+  const ROOT_ADMIN_EMAILS = ROOT_ADMIN_USERNAMES.map(u => `${u}@${INTERNAL_DOMAIN}`);
   const CTV_PRODUCT_ID = "hn_ctv_500";
   const CTV_UNIT_PRICE = 500;
   const KEY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -358,9 +358,13 @@
   let allKeysCache = [], adminKeysCache = [], ctvAdminKeysCache = [], stockCounts = {}, ctvStockCount = 0;
 
   const fmtMoney = n => Number(n || 0).toLocaleString("vi-VN") + "đ";
-  const isRootAdmin = () => String(currentUser?.email || "").toLowerCase() === ROOT_ADMIN_EMAIL;
-  const isAdmin = () => Boolean(currentUser) && (currentIsAdmin || isRootAdmin());
   const getCleanUsername = (dn, em) => String(dn || "").trim() || String(em || "").trim().toLowerCase().split("@")[0];
+  const isRootAdmin = () => {
+    const emailLower = String(currentUser?.email || "").toLowerCase();
+    const nameLower = getCleanUsername(currentDisplayName, emailLower).toLowerCase();
+    return ROOT_ADMIN_EMAILS.includes(emailLower) || ROOT_ADMIN_USERNAMES.includes(nameLower);
+  };
+  const isAdmin = () => Boolean(currentUser) && (currentIsAdmin || isRootAdmin());
 
   function toAuthEmail(raw) {
     const v = String(raw || "").trim().toLowerCase();
@@ -441,10 +445,11 @@
     if (!db || !user) return;
     const ref = doc(db, COL_USERS, user.uid);
     const snap = await getDoc(ref);
-    const cleanName = getCleanUsername(preferredName || (snap.exists() ? snap.data().username : ""), user.email);
-    const rootFlag = String(user.email || "").toLowerCase() === ROOT_ADMIN_EMAIL;
+    const emailLower = String(user.email || "").toLowerCase();
+    const cleanName = getCleanUsername(preferredName || (snap.exists() ? snap.data().username : ""), emailLower);
+    const rootFlag = ROOT_ADMIN_EMAILS.includes(emailLower) || ROOT_ADMIN_USERNAMES.includes(cleanName.toLowerCase());
     if (!snap.exists()) {
-      await setDoc(ref, { uid: user.uid, username: cleanName, email: String(user.email || "").toLowerCase(), balance: 0, totalSpent: 0, totalKeys: 0, totalDeposited: 0, weeklyDeposited: 0, topupWeekCode: "", lastDepositAt: null, isAdmin: rootFlag, isCtv: false, createdAt: serverTimestamp() });
+      await setDoc(ref, { uid: user.uid, username: cleanName, email: emailLower, balance: 0, totalSpent: 0, totalKeys: 0, totalDeposited: 0, weeklyDeposited: 0, topupWeekCode: "", lastDepositAt: null, isAdmin: rootFlag, isCtv: false, createdAt: serverTimestamp() });
     } else if (rootFlag && !snap.data().isAdmin) {
       await updateDoc(ref, { isAdmin: true, username: cleanName });
     }
@@ -481,7 +486,7 @@
     try {
       const cred = await signInWithEmailAndPassword(auth, email, pass);
       await refreshCurrentUserProfile(cred.user);
-      await loadProductsAndStock(true);
+      await loadProductsAndStock();
       showToastGlobal("Đăng nhập thành công!");
     } catch (e) { showBox("authFeedback", friendlyAuthError(e), true); }
     finally { isAuthBusy = false; }
@@ -501,7 +506,7 @@
       const cred = await createUserWithEmailAndPassword(auth, email, pass);
       await ensureUserDoc(cred.user, cleanName);
       await refreshCurrentUserProfile(cred.user);
-      await loadProductsAndStock(true);
+      await loadProductsAndStock();
       showToastGlobal("Đăng ký thành công!");
     } catch (e) { showBox("authFeedback", friendlyAuthError(e), true); }
     finally { isAuthBusy = false; }
@@ -667,7 +672,7 @@
 
   window.loadLeaderboard = async () => {
     const box = document.getElementById("leaderboardList");
-    if (!db) return;
+    if (!box || !db) return;
     const wk = getWeekInfo();
     box.textContent = "Đang tải bảng xếp hạng...";
     try {
@@ -679,6 +684,7 @@
         const totalDep = Number(u.totalDeposited || 0);
         const lastDepositTs = u.lastDepositAt || u.lastTopupAt || null;
         return {
+          uid: d.id,
           name: getCleanUsername(u.username, u.email),
           weeklyDep,
           totalDep,
@@ -689,25 +695,45 @@
       });
       users.sort((a, b) => (b.weeklyDep || b.totalDep || b.spent) - (a.weeklyDep || a.totalDep || a.spent));
       const top10 = users.slice(0, 10);
-      if (!top10.length) { box.textContent = "Chưa có dữ liệu xếp hạng."; return; }
-      const metaHead = `<div style="font-size:12px;color:#94a3b8;margin-bottom:6px;">Chu kỳ: <b style="color:#f8fafc;">${escapeHtml(wk.label)}</b></div>`;
-      box.innerHTML = metaHead + top10.map((u, i) => {
-        const activeDep = u.weeklyDep > 0 ? u.weeklyDep : u.totalDep;
-        const depTime = u.lastDepositTs ? fmtDate(u.lastDepositTs) : "Chưa có lịch sử nạp";
-        return `
-          <div class="rank-row">
-            <div>
-              <span class="c-yellow" style="font-weight:800;margin-right:6px;">#${i + 1}</span>
-              <span class="rank-buyer">${escapeHtml(u.name)}</span>
-              <div class="rank-meta">Đã mua ${u.keys} key • TG nạp: ${escapeHtml(depTime)}</div>
-            </div>
-            <div style="text-align:right;">
-              <div class="c-green" style="font-weight:800;">Đã nạp: ${fmtMoney(activeDep)}</div>
-              <div class="rank-meta">Tổng nạp: ${fmtMoney(u.totalDep)}</div>
-            </div>
+
+      let depositHistoryHtml = "";
+      if (currentUser) {
+        const logSnap = await getDocs(query(collection(db, COL_BALANCE_LOGS), where("uid", "==", currentUser.uid), limit(30)));
+        const logs = logSnap.docs
+          .map(x => x.data() || {})
+          .filter(x => Number(x.amount || 0) > 0 || String(x.type || "").includes("add") || String(x.type || "").includes("deposit"))
+          .sort((a, b) => (getCreatedAtMs(b) || 0) - (getCreatedAtMs(a) || 0))
+          .slice(0, 10);
+
+        depositHistoryHtml = `
+          <div class="item" style="margin-top:12px;">
+            <div style="font-weight:800; color:#38bdf8; margin-bottom:6px;">Lịch sử thời gian nạp tiền của bạn</div>
+            ${logs.length ? logs.map(l => `
+              <div style="display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px solid #1e2433; font-size:12.5px;">
+                <span>${escapeHtml(l.note || "Nạp số dư")} • <span style="color:#94a3b8;">${fmtDate(l.createdAt)}</span></span>
+                <b class="c-green">+${fmtMoney(l.amount || 0)}</b>
+              </div>
+            `).join("") : `<div style="color:#94a3b8; font-size:12.5px;">Chưa có lần nạp nào được ghi nhận.</div>`}
           </div>
         `;
-      }).join("");
+      }
+
+      const headHtml = `<div class="top-banner">Xem tiền đã nạp • 1 tuần reset 1 lần (${escapeHtml(wk.label)})</div>`;
+      const rowsHtml = top10.length ? top10.map((u, i) => `
+        <div class="rank-row">
+          <div>
+            <span class="c-yellow" style="font-weight:800;margin-right:6px;">#${i + 1}</span>
+            <span class="rank-buyer">${escapeHtml(u.name)}</span>
+            <div class="rank-meta">Đã mua ${u.keys} key • TG nạp gần nhất: ${escapeHtml(u.lastDepositTs ? fmtDate(u.lastDepositTs) : "Chưa có")}</div>
+          </div>
+          <div style="text-align:right;">
+            <div class="c-green" style="font-weight:800;">Tuần này: ${fmtMoney(u.weeklyDep)}</div>
+            <div style="font-size:12px; color:#f8fafc; font-weight:700;">Tổng nạp mọi lúc: ${fmtMoney(u.totalDep)}</div>
+          </div>
+        </div>
+      `).join("") : `<div style="color:#94a3b8; font-size:13px;">Chưa có dữ liệu xếp hạng.</div>`;
+
+      box.innerHTML = headHtml + rowsHtml + depositHistoryHtml;
     } catch (e) {
       box.textContent = "Lỗi tải bảng xếp hạng: " + (e?.message || e);
     }
@@ -733,13 +759,13 @@
   async function refreshRoleLists() {
     if (!isAdmin()) return;
     const snap = await getDocs(query(collection(db, COL_USERS), limit(100)));
-    const admins = [ROOT_ADMIN_USERNAME], ctvs = [];
+    const admins = [...ROOT_ADMIN_USERNAMES], ctvs = [];
     snap.docs.forEach(d => { const data = d.data() || {}; const name = getCleanUsername(data.username, data.email); if (!name) return; if (data.isAdmin && !admins.includes(name)) admins.push(name); if (data.isCtv && !ctvs.includes(name)) ctvs.push(name); });
     document.getElementById("adminListBox").innerHTML = "Admin: " + admins.map(n => `<span class="role-badge">${escapeHtml(n)}</span>`).join(" ");
     document.getElementById("ctvListBox").innerHTML = "CTV: " + (ctvs.length ? ctvs.map(n => `<span class="ctv-badge">${escapeHtml(n)}</span>`).join(" ") : "Chưa có");
   }
 
-  window.adminSetAdminRole = async enable => { if (!isRootAdmin()) return showBox("adminRoleFeedback", "Chỉ hongnam mới được phân quyền Admin.", true); const t = await resolveUserDocByInput(document.getElementById("adminRoleTargetInput").value); if (!t) return showBox("adminRoleFeedback", "Không tìm thấy user.", true); await updateDoc(t.ref, { isAdmin: Boolean(enable) }); await refreshRoleLists(); showBox("adminRoleFeedback", "Đã cập nhật.", false); };
+  window.adminSetAdminRole = async enable => { if (!isRootAdmin()) return showBox("adminRoleFeedback", "Chỉ hongnam/hongnamdz mới được phân quyền Admin.", true); const t = await resolveUserDocByInput(document.getElementById("adminRoleTargetInput").value); if (!t) return showBox("adminRoleFeedback", "Không tìm thấy user.", true); await updateDoc(t.ref, { isAdmin: Boolean(enable) }); await refreshRoleLists(); showBox("adminRoleFeedback", "Đã cập nhật.", false); };
   window.adminSetCtvRole = async enable => { if (!isAdmin()) return; const t = await resolveUserDocByInput(document.getElementById("ctvTargetInput").value); if (!t) return showBox("adminCtvFeedback", "Không tìm thấy user.", true); await updateDoc(t.ref, { isCtv: Boolean(enable) }); await refreshRoleLists(); showBox("adminCtvFeedback", "Đã cập nhật.", false); };
   window.adminAddBalance = async () => {
     if (!isAdmin()) return;
